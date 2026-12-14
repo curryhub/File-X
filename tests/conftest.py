@@ -1,4 +1,5 @@
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import load_settings
 
@@ -12,3 +13,12 @@ def settings(tmp_path):
             "DEFAULT_EXPIRE_SECONDS": "0",
         }
     )
+
+
+@pytest.fixture
+def client(settings):
+    from app.main import create_app
+
+    app = create_app(settings)
+    with TestClient(app) as c:
+        yield c

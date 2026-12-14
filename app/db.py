@@ -2,6 +2,8 @@ import sqlite3
 import time
 from pathlib import Path
 
+from fastapi import Request
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -58,3 +60,12 @@ def connect(db_path: Path) -> sqlite3.Connection:
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.commit()
+
+
+def get_db(request: "Request"):
+    settings = request.app.state.settings
+    conn = connect(settings.data_dir / "fileops.db")
+    try:
+        yield conn
+    finally:
+        conn.close()
