@@ -60,9 +60,9 @@ file-ops/
 ## 4. 数据模型
 
 - `users(id TEXT PK, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL)`
-  - 用户名：3–64 字符，仅 `[A-Za-z0-9_.-]`。
+  - 用户名：3–64 字符，仅 `[A-Za-z0-9_.-]`；密码：8–128 字符。
 - `sessions(token_hash TEXT PK, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)`
-  - Cookie 里存随机 token（`secrets.token_urlsafe(32)`），库里存其 SHA-256，避免库泄露即会话泄露。会话默认 7 天过期。
+  - Cookie 里存随机 token（`secrets.token_urlsafe(32)`），库里存其 SHA-256，避免库泄露即会话泄露。Cookie 名 `session`，`HttpOnly; SameSite=Lax; Path=/`。会话默认 7 天过期。
 - `files(id TEXT PK, user_id TEXT NOT NULL, original_name TEXT NOT NULL, stored_name TEXT NOT NULL, size INTEGER NOT NULL, content_type TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NULL)`
   - 所有时间戳统一 UTC epoch 秒；`expires_at` 为 NULL 表示永不过期。
 - `shares(id TEXT PK, file_id TEXT NOT NULL, token TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NULL, max_downloads INTEGER NULL, download_count INTEGER NOT NULL DEFAULT 0, revoked_at INTEGER NULL)`
@@ -84,7 +84,7 @@ file-ops/
 - `DELETE /api/files/{id}`：删除 DB 记录及所有分享，再删磁盘文件（磁盘文件缺失不报错）；非本人 404。
 
 ### 分享
-- `POST /api/files/{id}/shares` `{expires_in_seconds?: int|null, max_downloads?: int|null}`：仅文件所有者。`max_downloads` 必须为正整数。返回分享对象。
+- `POST /api/files/{id}/shares`：仅文件所有者，请求体 `{"expires_in_seconds": int | null, "max_downloads": int | null}`（字段可省略/为 null）；`max_downloads` 若给则必须为正整数。返回分享对象。
 - `DELETE /api/shares/{id}`：仅所有者，设置 `revoked_at`（取消分享）。
 - 公开访问（无需登录）：
   - `GET /s/{token}`：HTML 页面，展示文件信息（原文件名、大小）与下载按钮；失效时页面返回 410 并渲染对应状态（链接不存在 / 已取消 / 链接已过期 / 文件已过期 / 次数已用尽）。
