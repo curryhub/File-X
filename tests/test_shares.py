@@ -164,7 +164,6 @@ def test_missing_file_does_not_consume_download(client, settings):
     register(client)
     f = upload(client)
     share = create_share(client, f["id"], max_downloads=1).json()
-    stored = settings.storage_dir / "missing.bin"
     for p in settings.storage_dir.iterdir():
         p.unlink()
     d = client.get(f"/s/{share['token']}/download")
