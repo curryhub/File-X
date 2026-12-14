@@ -8,7 +8,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from app.db import connect, get_db, utcnow
+from app.db import get_db, utcnow
 
 SCRYPT_N = 2**14
 SCRYPT_R = 8

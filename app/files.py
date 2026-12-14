@@ -1,3 +1,138 @@
-from fastapi import APIRouter
+import os
+import tempfile
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
+
+from app.auth import get_current_user
+from app.db import get_db, utcnow
+
+CHUNK_SIZE = 1024 * 1024
 
 router = APIRouter(prefix="/api/files")
+
+
+def _serialize_file(conn, row, now: int) -> dict:
+    shares = conn.execute(
+        "SELECT id, token, expires_at, max_downloads, download_count, created_at FROM shares"
+        " WHERE file_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)"
+        " ORDER BY created_at DESC",
+        (row["id"], now),
+    ).fetchall()
+    return {
+        "id": row["id"],
+        "original_name": row["original_name"],
+        "size": row["size"],
+        "content_type": row["content_type"],
+        "created_at": row["created_at"],
+        "expires_at": row["expires_at"],
+        "shares": [dict(s) for s in shares],
+    }
+
+
+def _display_filename(name: str) -> str:
+    name = name.replace("\\", "/")
+    name = name.rsplit("/", 1)[-1].strip()
+    return name or "unnamed"
+
+
+@router.get("")
+def list_files(user=Depends(get_current_user), conn=Depends(get_db)):
+    now = utcnow()
+    rows = conn.execute(
+        "SELECT id, original_name, size, content_type, created_at, expires_at FROM files"
+        " WHERE user_id = ? AND (expires_at IS NULL OR expires_at > ?)"
+        " ORDER BY created_at DESC, id DESC",
+        (user["id"], now),
+    ).fetchall()
+    return [_serialize_file(conn, row, now) for row in rows]
+
+
+@router.post("", status_code=201)
+async def upload_file(
+    request: Request,
+    file: UploadFile = File(...),
+    expires_in_seconds: Annotated[int | None, Form()] = None,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    settings = request.app.state.settings
+    if expires_in_seconds is not None and expires_in_seconds < 0:
+        raise HTTPException(status_code=422, detail="expires_in_seconds must be >= 0")
+    ttl = expires_in_seconds if expires_in_seconds is not None else settings.default_expire_seconds
+    now = utcnow()
+    expires_at = now + ttl if ttl > 0 else None
+
+    original_name = _display_filename(file.filename or "unnamed")
+    stored_name = uuid.uuid4().hex
+    tmp_path = None
+    total = 0
+    try:
+        with tempfile.NamedTemporaryFile(dir=settings.storage_dir, delete=False) as tmp:
+            tmp_path = tmp.name
+            while True:
+                chunk = await file.read(CHUNK_SIZE)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > settings.max_upload_size:
+                    raise HTTPException(status_code=413, detail="file too large")
+                tmp.write(chunk)
+        os.replace(tmp_path, settings.storage_dir / stored_name)
+        tmp_path = None
+    finally:
+        await file.close()
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except FileNotFoundError:
+                pass
+
+    file_id = uuid.uuid4().hex
+    conn.execute(
+        "INSERT INTO files(id, user_id, original_name, stored_name, size, content_type, created_at, expires_at)"
+        " VALUES (?,?,?,?,?,?,?,?)",
+        (file_id, user["id"], original_name, stored_name, total, file.content_type, now, expires_at),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT id, original_name, size, content_type, created_at, expires_at FROM files WHERE id = ?",
+        (file_id,),
+    ).fetchone()
+    return _serialize_file(conn, row, now)
+
+
+def _get_owned_file(conn, file_id: str, user_id: str):
+    row = conn.execute("SELECT * FROM files WHERE id = ? AND user_id = ?", (file_id, user_id)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return row
+
+
+@router.get("/{file_id}/download")
+def download_file(file_id: str, request: Request, user=Depends(get_current_user), conn=Depends(get_db)):
+    row = _get_owned_file(conn, file_id, user["id"])
+    if row["expires_at"] is not None and row["expires_at"] <= utcnow():
+        raise HTTPException(status_code=404, detail="not found")
+    path = request.app.state.settings.storage_dir / row["stored_name"]
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="not found")
+    return FileResponse(
+        path,
+        media_type=row["content_type"] or "application/octet-stream",
+        filename=row["original_name"],
+    )
+
+
+@router.delete("/{file_id}", status_code=204)
+def delete_file(file_id: str, request: Request, user=Depends(get_current_user), conn=Depends(get_db)):
+    row = _get_owned_file(conn, file_id, user["id"])
+    conn.execute("DELETE FROM files WHERE id = ?", (file_id,))
+    conn.commit()
+    try:
+        os.unlink(request.app.state.settings.storage_dir / row["stored_name"])
+    except FileNotFoundError:
+        pass
+    return Response(status_code=204)
