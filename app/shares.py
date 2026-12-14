@@ -80,7 +80,7 @@ def create_share(
         raise HTTPException(status_code=404, detail="not found")
     share_id = uuid.uuid4().hex
     token = secrets.token_urlsafe(24)
-    expires_at = now + body.expires_in_seconds if body.expires_in_seconds is not None else None
+    expires_at = now + body.expires_in_seconds if body.expires_in_seconds else None
     conn.execute(
         "INSERT INTO shares(id, file_id, token, created_at, expires_at, max_downloads)"
         " VALUES (?,?,?,?,?,?)",
@@ -128,6 +128,9 @@ def share_download(token: str, request: Request, conn=Depends(get_db)):
     share, file, state = _resolve(conn, token, now)
     if state is not None:
         raise HTTPException(status_code=410, detail=state)
+    path = request.app.state.settings.storage_dir / file["stored_name"]
+    if not path.is_file():
+        raise HTTPException(status_code=410, detail="file_expired")
     cur = conn.execute(
         "UPDATE shares SET download_count = download_count + 1"
         " WHERE id = ? AND (max_downloads IS NULL OR download_count < max_downloads)",
@@ -137,9 +140,6 @@ def share_download(token: str, request: Request, conn=Depends(get_db)):
         conn.rollback()
         raise HTTPException(status_code=410, detail="exhausted")
     conn.commit()
-    path = request.app.state.settings.storage_dir / file["stored_name"]
-    if not path.is_file():
-        raise HTTPException(status_code=410, detail="file_expired")
     return FileResponse(
         path,
         media_type=file["content_type"] or "application/octet-stream",

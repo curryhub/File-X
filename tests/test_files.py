@@ -181,3 +181,39 @@ def test_delete_removes_db_shares_and_disk(client, settings):
     assert conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM shares").fetchone()[0] == 0
     conn.close()
+
+
+def test_upload_db_failure_leaves_no_stored_file(tmp_path):
+    import sqlite3 as sqlite
+
+    from fastapi.testclient import TestClient
+
+    from app.config import load_settings
+    from app.db import connect, get_db
+    from app.main import create_app
+
+    settings = load_settings({"DATA_DIR": str(tmp_path / "d"), "STORAGE_DIR": str(tmp_path / "f")})
+    app = create_app(settings)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        register(client)
+        real = connect(settings.data_dir / "fileops.db")
+
+        class Failing:
+            def __getattr__(self, name):
+                return getattr(real, name)
+
+            def execute(self, sql, *args):
+                if sql.strip().startswith("INSERT INTO files"):
+                    raise sqlite.OperationalError("boom")
+                return real.execute(sql, *args)
+
+        conn = Failing()
+
+        def broken_db():
+            yield conn
+
+        app.dependency_overrides[get_db] = broken_db
+        r = upload(client, "fail.txt", b"data")
+        real.close()
+        assert r.status_code == 500
+        assert list(settings.storage_dir.iterdir()) == []

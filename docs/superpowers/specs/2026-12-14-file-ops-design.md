@@ -84,11 +84,11 @@ file-ops/
 - `DELETE /api/files/{id}`：删除 DB 记录及所有分享，再删磁盘文件（磁盘文件缺失不报错）；非本人 404。
 
 ### 分享
-- `POST /api/files/{id}/shares`：仅文件所有者，请求体 `{"expires_in_seconds": int | null, "max_downloads": int | null}`（字段可省略/为 null）；`max_downloads` 若给则必须为正整数。返回分享对象。
+- `POST /api/files/{id}/shares`：仅文件所有者，请求体 `{"expires_in_seconds": int | null, "max_downloads": int | null}`（字段可省略/为 null）；`max_downloads` 若给则必须为正整数；`expires_in_seconds` 为 0 或不给表示链接不过期。返回分享对象。
 - `DELETE /api/shares/{id}`：仅所有者，设置 `revoked_at`（取消分享）。
 - 公开访问（无需登录）：
   - `GET /s/{token}`：HTML 页面，展示文件信息（原文件名、大小）与下载按钮；失效时页面返回 410 并渲染对应状态（链接不存在 / 已取消 / 链接已过期 / 文件已过期 / 次数已用尽）。
-  - `GET /s/{token}/download`：成功下载时原子 `download_count += 1`（条件更新 `download_count < max_downloads`）；状态判断顺序：不存在 → 已取消 → 链接过期 → 文件已过期/已删除 → 次数用尽。失效状态均返回 410（页面端按状态渲染不同文案），成功返回文件流。
+  - `GET /s/{token}/download`：成功下载时原子 `download_count += 1`（条件更新 `download_count < max_downloads`）；状态判断顺序：不存在 → 已取消 → 链接过期 → 文件已过期/已删除 → 次数用尽。失效状态均返回 410（页面端按状态渲染不同文案），成功返回文件流。计数在确认文件内容存在后才递增，文件缺失不消耗下载次数。
 
 ## 6. 过期自动删除
 

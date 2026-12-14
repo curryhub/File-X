@@ -1,3 +1,4 @@
+import logging
 import os
 import subprocess
 import sys
@@ -105,6 +106,27 @@ def test_cleanup_missing_disk_file_does_not_crash(settings):
         [{"id": "gone", "stored_name": "gone.bin", "expires_at": now - 5, "on_disk": False}],
     )
     assert cleanup_once(settings, now=now) == {"files": 1, "shares": 0}
+
+
+def test_cleanup_sweeps_stale_temp_files(settings):
+    now = utcnow()
+    seed(settings, [])
+    old = settings.storage_dir / ".tmp-old"
+    old.write_bytes(b"x")
+    os.utime(old, (now - 86400 - 5, now - 86400 - 5))
+    fresh = settings.storage_dir / ".tmp-fresh"
+    fresh.write_bytes(b"x")
+    cleanup_once(settings, now=now)
+    assert not old.exists()
+    assert fresh.exists()
+
+
+def test_cleanup_logs_counts(settings, caplog):
+    now = utcnow()
+    seed(settings, [{"id": "old", "stored_name": "old.bin", "expires_at": now - 10}])
+    with caplog.at_level(logging.INFO, logger="app.cleanup"):
+        cleanup_once(settings, now=now)
+    assert "files=1 shares=0" in caplog.text
 
 
 def test_cleanup_cli(tmp_path):

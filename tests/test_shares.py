@@ -69,16 +69,29 @@ def test_max_downloads_exhausted(client):
     assert client.get(f"/s/{share['token']}").status_code == 410
 
 
-def test_link_expired(client):
+def test_link_expired(client, settings):
     register(client)
     f = upload(client)
-    share = create_share(client, f["id"], expires_in_seconds=0).json()
+    share = create_share(client, f["id"]).json()
+    conn = db_conn(settings)
+    conn.execute("UPDATE shares SET expires_at=? WHERE id=?", (utcnow() - 1, share["id"]))
+    conn.commit()
+    conn.close()
     d = client.get(f"/s/{share['token']}/download")
     assert d.status_code == 410
     assert d.json()["detail"] == "link_expired"
     page = client.get(f"/s/{share['token']}")
     assert page.status_code == 410
     assert "链接已过期" in page.text
+
+
+def test_zero_expiry_share_never_expires(client):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"], expires_in_seconds=0).json()
+    assert share["expires_at"] is None
+    assert client.get(f"/s/{share['token']}").status_code == 200
+    assert client.get(f"/s/{share['token']}/download").status_code == 200
 
 
 def test_revoked_share(client):
@@ -147,23 +160,43 @@ def test_invalid_share_params(client):
     assert create_share(client, f["id"], expires_in_seconds=-1).status_code == 422
 
 
-def test_concurrent_download_respects_max_downloads(client):
+def test_missing_file_does_not_consume_download(client, settings):
     register(client)
     f = upload(client)
     share = create_share(client, f["id"], max_downloads=1).json()
+    stored = settings.storage_dir / "missing.bin"
+    for p in settings.storage_dir.iterdir():
+        p.unlink()
+    d = client.get(f"/s/{share['token']}/download")
+    assert d.status_code == 410
+    assert d.json()["detail"] == "file_expired"
+    conn = db_conn(settings)
+    count = conn.execute("SELECT download_count FROM shares WHERE id=?", (share["id"],)).fetchone()[0]
+    conn.close()
+    assert count == 0
+
+
+def test_concurrent_download_respects_max_downloads(client, settings):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"], max_downloads=5).json()
     results = []
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(8)
 
     def dl():
         barrier.wait()
         results.append(client.get(f"/s/{share['token']}/download").status_code)
 
-    threads = [threading.Thread(target=dl) for _ in range(2)]
+    threads = [threading.Thread(target=dl) for _ in range(8)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    assert sorted(results) == [200, 410]
+    assert sorted(results) == [200] * 5 + [410] * 3
+    conn = db_conn(settings)
+    count = conn.execute("SELECT download_count FROM shares WHERE id=?", (share["id"],)).fetchone()[0]
+    conn.close()
+    assert count == 5
 
 
 def test_share_page_escapes_filename(client):

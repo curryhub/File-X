@@ -6,7 +6,7 @@
 /opt/kdev/agents/wenhu.shan/venvs/file-ops/bin/python -m pytest -q
 ```
 
-2026-12-14 全量结果：52 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。
+2026-12-14 全量结果：57 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。
 
 ## 测试文件
 

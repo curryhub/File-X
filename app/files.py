@@ -70,7 +70,7 @@ async def upload_file(
     tmp_path = None
     total = 0
     try:
-        with tempfile.NamedTemporaryFile(dir=settings.storage_dir, delete=False) as tmp:
+        with tempfile.NamedTemporaryFile(prefix=".tmp-", dir=settings.storage_dir, delete=False) as tmp:
             tmp_path = tmp.name
             while True:
                 chunk = await file.read(CHUNK_SIZE)
@@ -91,12 +91,20 @@ async def upload_file(
                 pass
 
     file_id = uuid.uuid4().hex
-    conn.execute(
-        "INSERT INTO files(id, user_id, original_name, stored_name, size, content_type, created_at, expires_at)"
-        " VALUES (?,?,?,?,?,?,?,?)",
-        (file_id, user["id"], original_name, stored_name, total, file.content_type, now, expires_at),
-    )
-    conn.commit()
+    try:
+        conn.execute(
+            "INSERT INTO files(id, user_id, original_name, stored_name, size, content_type, created_at, expires_at)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (file_id, user["id"], original_name, stored_name, total, file.content_type, now, expires_at),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        try:
+            os.unlink(settings.storage_dir / stored_name)
+        except FileNotFoundError:
+            pass
+        raise
     row = conn.execute(
         "SELECT id, original_name, size, content_type, created_at, expires_at FROM files WHERE id = ?",
         (file_id,),

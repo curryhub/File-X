@@ -16,4 +16,10 @@
 - 决策记录：
   - 删除文件后其分享 token 返回 `not_found`（DB 级联删除），文件未删除但过期时返回 `file_expired`。
   - 浏览器/httpx 在 multipart 中会对引号、换行、角括号文件名做百分号编码，服务端按收到的文件名存储；下载响应使用 Starlette `FileResponse(filename=...)` 生成 RFC 5987 头（无 CR/LF 注入）。
-- 验证：全量 `pytest` 52 passed；真机 smoke（`/healthz`、注册、上传、首页、静态 JS）通过。
+- 验证：全量 `pytest` 57 passed；真机 smoke（`/healthz`、注册、上传、首页、静态 JS）通过。
+- 独立复核后修复（2026-12-14，同一日）：
+  - 分享 `expires_in_seconds=0` 与上传语义对齐为「不过期」（原先立即过期）。
+  - 下载计数改为确认磁盘文件存在后再原子递增，文件缺失不再消耗次数。
+  - 上传写盘后 DB 写入失败时回删已落盘文件；清理任务顺带清扫超过 24 小时的 `.tmp-*` 残留。
+  - 清理任务记录 `files/shares` 数量日志。
+  - 并发下载测试加强为 8 并发 / 上限 5，并断言 DB 计数恰为 5。
