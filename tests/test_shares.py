@@ -1,0 +1,176 @@
+import sqlite3
+import threading
+
+from app.db import utcnow
+
+
+def register(client, username="alice", password="password123"):
+    r = client.post("/api/auth/register", json={"username": username, "password": password})
+    assert r.status_code == 201
+    return client
+
+
+def upload(client, name="hello.txt", content=b"hello world"):
+    r = client.post("/api/files", files={"file": (name, content, "text/plain")})
+    assert r.status_code == 201
+    return r.json()
+
+
+def create_share(client, file_id, **body):
+    return client.post(f"/api/files/{file_id}/shares", json=body)
+
+
+def db_conn(settings):
+    conn = sqlite3.connect(settings.data_dir / "fileops.db")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def test_create_share_public_page_and_download(client):
+    register(client)
+    f = upload(client)
+    r = create_share(client, f["id"])
+    assert r.status_code == 201
+    share = r.json()
+    assert share["file_id"] == f["id"]
+    assert share["download_count"] == 0
+    assert share["max_downloads"] is None
+    assert share["expires_at"] is None
+
+    page = client.get(f"/s/{share['token']}")
+    assert page.status_code == 200
+    assert "hello.txt" in page.text
+    assert "下载" in page.text
+
+    client.post("/api/auth/logout")
+    d = client.get(f"/s/{share['token']}/download")
+    assert d.status_code == 200
+    assert d.content == b"hello world"
+    assert client.get(f"/s/{share['token']}").status_code == 200
+
+
+def test_unlimited_downloads(client):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"]).json()
+    for _ in range(3):
+        assert client.get(f"/s/{share['token']}/download").status_code == 200
+
+
+def test_max_downloads_exhausted(client):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"], max_downloads=2).json()
+    assert client.get(f"/s/{share['token']}/download").status_code == 200
+    assert client.get(f"/s/{share['token']}/download").status_code == 200
+    r = client.get(f"/s/{share['token']}/download")
+    assert r.status_code == 410
+    assert r.json()["detail"] == "exhausted"
+    assert client.get(f"/s/{share['token']}").status_code == 410
+
+
+def test_link_expired(client):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"], expires_in_seconds=0).json()
+    d = client.get(f"/s/{share['token']}/download")
+    assert d.status_code == 410
+    assert d.json()["detail"] == "link_expired"
+    page = client.get(f"/s/{share['token']}")
+    assert page.status_code == 410
+    assert "链接已过期" in page.text
+
+
+def test_revoked_share(client):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"]).json()
+    assert client.delete(f"/api/shares/{share['id']}").status_code == 204
+    d = client.get(f"/s/{share['token']}/download")
+    assert d.status_code == 410
+    assert d.json()["detail"] == "revoked"
+    page = client.get(f"/s/{share['token']}")
+    assert page.status_code == 410
+    assert "分享已取消" in page.text
+
+
+def test_file_expired(client, settings):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"]).json()
+    conn = db_conn(settings)
+    conn.execute("UPDATE files SET expires_at=? WHERE id=?", (utcnow() - 1, f["id"]))
+    conn.commit()
+    conn.close()
+    d = client.get(f"/s/{share['token']}/download")
+    assert d.status_code == 410
+    assert d.json()["detail"] == "file_expired"
+    page = client.get(f"/s/{share['token']}")
+    assert page.status_code == 410
+    assert "文件已过期" in page.text
+
+
+def test_file_deleted_gives_not_found(client):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"]).json()
+    assert client.delete(f"/api/files/{f['id']}").status_code == 204
+    d = client.get(f"/s/{share['token']}/download")
+    assert d.status_code == 410
+    assert d.json()["detail"] == "not_found"
+
+
+def test_unknown_token(client):
+    d = client.get("/s/no-such-token/download")
+    assert d.status_code == 410
+    assert d.json()["detail"] == "not_found"
+    page = client.get("/s/no-such-token")
+    assert page.status_code == 410
+    assert "链接不存在" in page.text
+
+
+def test_non_owner_cannot_share_or_revoke(client):
+    register(client, "alice")
+    f = upload(client)
+    share = create_share(client, f["id"]).json()
+    client.post("/api/auth/logout")
+    register(client, "bob")
+    assert create_share(client, f["id"]).status_code == 404
+    assert client.delete(f"/api/shares/{share['id']}").status_code == 404
+
+
+def test_invalid_share_params(client):
+    register(client)
+    f = upload(client)
+    assert create_share(client, f["id"], max_downloads=0).status_code == 422
+    assert create_share(client, f["id"], max_downloads=-1).status_code == 422
+    assert create_share(client, f["id"], expires_in_seconds=-1).status_code == 422
+
+
+def test_concurrent_download_respects_max_downloads(client):
+    register(client)
+    f = upload(client)
+    share = create_share(client, f["id"], max_downloads=1).json()
+    results = []
+    barrier = threading.Barrier(2)
+
+    def dl():
+        barrier.wait()
+        results.append(client.get(f"/s/{share['token']}/download").status_code)
+
+    threads = [threading.Thread(target=dl) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(results) == [200, 410]
+
+
+def test_share_page_escapes_filename(client):
+    register(client)
+    f = upload(client, "a&b.txt", b"x")
+    share = create_share(client, f["id"]).json()
+    page = client.get(f"/s/{share['token']}")
+    assert page.status_code == 200
+    assert "a&b.txt" not in page.text
+    assert "a&amp;b.txt" in page.text
