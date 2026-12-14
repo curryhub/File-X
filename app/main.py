@@ -1,9 +1,12 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.cleanup import cleanup_once
 from app.config import Settings, load_settings
@@ -45,6 +48,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(files.router)
     app.include_router(shares.router)
+
+    static_dir = Path(__file__).parent / "static"
+
+    @app.get("/")
+    def index():
+        return FileResponse(static_dir / "index.html")
+
+    @app.get("/healthz")
+    def healthz():
+        return {"status": "ok"}
+
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
     return app
 
 

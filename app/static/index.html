@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>file-ops</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <section id="auth-view" hidden>
+    <h1>file-ops</h1>
+    <form id="auth-form">
+      <label>用户名<input id="username" name="username" autocomplete="username" required minlength="3" maxlength="64"></label>
+      <label>密码<input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+      <button type="submit" id="auth-submit">登录</button>
+      <button type="button" id="auth-toggle">注册</button>
+    </form>
+    <p id="auth-error" class="error"></p>
+  </section>
+
+  <section id="app-view" hidden>
+    <header>
+      <span id="who"></span>
+      <button id="logout" type="button">退出</button>
+    </header>
+
+    <form id="upload-form">
+      <input type="file" id="file" name="file" required>
+      <label>过期
+        <select id="expiry">
+          <option value="">默认</option>
+          <option value="3600">1 小时</option>
+          <option value="86400">1 天</option>
+          <option value="604800">7 天</option>
+          <option value="custom">自定义(秒)</option>
+        </select>
+      </label>
+      <input type="number" id="expiry-custom" min="0" placeholder="秒" hidden>
+      <button type="submit">上传</button>
+    </form>
+    <p id="upload-error" class="error"></p>
+
+    <table>
+      <thead>
+        <tr><th>文件名</th><th>大小</th><th>过期时间</th><th>操作</th></tr>
+      </thead>
+      <tbody id="files"></tbody>
+    </table>
+
+    <dialog id="share-dialog">
+      <form id="share-form">
+        <label>链接有效期(秒)<input type="number" id="share-expiry" min="0"></label>
+        <label>下载次数<input type="number" id="share-max" min="1"></label>
+        <button type="submit">创建分享</button>
+        <button type="button" id="share-close">关闭</button>
+      </form>
+      <p id="share-error" class="error"></p>
+      <ul id="shares"></ul>
+    </dialog>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
