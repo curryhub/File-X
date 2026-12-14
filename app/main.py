@@ -1,11 +1,24 @@
-import sys
-from contextlib import asynccontextmanager
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 
 import uvicorn
 from fastapi import FastAPI
 
+from app.cleanup import cleanup_once
 from app.config import Settings, load_settings
 from app.db import connect, init_db
+
+logger = logging.getLogger(__name__)
+
+
+async def _cleanup_loop(settings: Settings) -> None:
+    while True:
+        await asyncio.sleep(settings.cleanup_interval_seconds)
+        try:
+            cleanup_once(settings)
+        except Exception:
+            logger.exception("cleanup failed")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -16,7 +29,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         conn = connect(settings.data_dir / "fileops.db")
         init_db(conn)
         conn.close()
-        yield
+        task = asyncio.create_task(_cleanup_loop(settings))
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
 
     app = FastAPI(lifespan=lifespan)
     app.state.settings = settings
