@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
@@ -14,6 +15,24 @@ from app.db import connect, init_db
 from app.security import ensure_csrf_cookie, install_security
 
 logger = logging.getLogger(__name__)
+
+
+class RedactShareTokensFilter(logging.Filter):
+    _pattern = re.compile(r"/s/[^\s?\"']+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                self._pattern.sub("/s/<redacted>", arg) if isinstance(arg, str) else arg
+                for arg in record.args
+            )
+        return True
+
+
+def install_access_log_filter() -> None:
+    access_logger = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, RedactShareTokensFilter) for f in access_logger.filters):
+        access_logger.addFilter(RedactShareTokensFilter())
 
 
 async def _cleanup_loop(settings: Settings) -> None:
@@ -41,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             with suppress(asyncio.CancelledError):
                 await task
 
+    install_access_log_filter()
     app = FastAPI(lifespan=lifespan)
     app.state.settings = settings
     install_security(app)

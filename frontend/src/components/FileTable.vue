@@ -7,10 +7,26 @@ const props = defineProps({
   files: { type: Array, required: true },
   selectedIds: { type: Array, default: () => [] },
 });
-const emit = defineEmits(["update:selectedIds", "open", "share", "move", "deleted", "unauthorized"]);
+const emit = defineEmits([
+  "update:selectedIds",
+  "open",
+  "share",
+  "move",
+  "rename",
+  "copy",
+  "preview",
+  "deleted",
+  "unauthorized",
+]);
 
-const sortKey = ref(null);
-const sortDir = ref("asc");
+let savedSort = null;
+try {
+  savedSort = JSON.parse(localStorage.getItem("filex.sort") || "null");
+} catch {
+  savedSort = null;
+}
+const sortKey = ref(savedSort?.key || null);
+const sortDir = ref(savedSort?.dir === "desc" ? "desc" : "asc");
 
 const columns = [
   { key: "name", label: "文件名" },
@@ -113,6 +129,14 @@ function toggleSort(key) {
   } else {
     sortKey.value = key;
     sortDir.value = "asc";
+  }
+  try {
+    localStorage.setItem(
+      "filex.sort",
+      JSON.stringify({ key: sortKey.value, dir: sortDir.value })
+    );
+  } catch {
+    // ignore storage errors
   }
 }
 
@@ -233,6 +257,18 @@ async function deleteFile(file) {
                   <path d="M15 12H3"/>
                 </svg>
               </button>
+              <button type="button" class="btn btn-icon" aria-label="重命名" title="重命名" @click="$emit('rename', { type: 'folder', id: row.id, name: row.name })">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 20h4l10-10-4-4L4 16z"/>
+                  <path d="M13.5 6.5l4 4"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-icon" aria-label="复制" title="复制" @click="$emit('copy', { type: 'folder', id: row.id, name: row.name })">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2"/>
+                  <path d="M5 15V6a2 2 0 0 1 2-2h9"/>
+                </svg>
+              </button>
               <button type="button" class="btn btn-icon btn-icon-danger" aria-label="删除" title="删除" @click="deleteFolder(row.data)">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 6h18"/>
@@ -243,6 +279,24 @@ async function deleteFile(file) {
               </button>
             </template>
             <template v-else>
+              <button type="button" class="btn btn-icon" aria-label="预览" title="预览" @click="$emit('preview', row.data)">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-icon" aria-label="重命名" title="重命名" @click="$emit('rename', { type: 'file', id: row.id, name: row.name })">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 20h4l10-10-4-4L4 16z"/>
+                  <path d="M13.5 6.5l4 4"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-icon" aria-label="复制" title="复制" @click="$emit('copy', { type: 'file', id: row.id, name: row.name })">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2"/>
+                  <path d="M5 15V6a2 2 0 0 1 2-2h9"/>
+                </svg>
+              </button>
               <a class="btn btn-icon" :href="`/api/files/${row.id}/download`" aria-label="下载" title="下载">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3v12"/>

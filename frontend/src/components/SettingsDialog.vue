@@ -16,6 +16,8 @@ const wipeOnFailure = ref(false);
 const maxFailures = ref(5);
 const settingError = ref("");
 const savingPassword = ref(false);
+const sessionMessage = ref("");
+const sessionError = ref("");
 
 const wipeLabel = computed(() =>
   maxFailures.value > 0 ? `输错 ${maxFailures.value} 次清空全部文件` : "清空全部文件"
@@ -80,6 +82,14 @@ async function changePassword() {
   }
 }
 
+async function revokeOtherSessions() {
+  sessionMessage.value = "";
+  sessionError.value = "";
+  const { res } = await api("/api/auth/sessions/revoke-others", { method: "POST" });
+  if (res.status === 200) sessionMessage.value = "已退出其他设备";
+  else sessionError.value = "操作失败";
+}
+
 async function toggleWipe(event) {
   settingError.value = "";
   const target = event.target.checked;
@@ -137,6 +147,13 @@ async function toggleWipe(event) {
         <span>{{ wipeLabel }}</span>
       </label>
       <p class="error">{{ settingError }}</p>
+    </div>
+    <div class="settings-section">
+      <p v-if="sessionError" class="error">{{ sessionError }}</p>
+      <p v-if="sessionMessage" class="success">{{ sessionMessage }}</p>
+      <div class="button-row">
+        <button type="button" class="btn" @click="revokeOtherSessions">退出其他设备</button>
+      </div>
     </div>
     <div class="button-row">
       <button type="button" class="btn" @click="dialogEl.close()">关闭</button>

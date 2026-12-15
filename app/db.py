@@ -12,13 +12,16 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     wipe_on_failure INTEGER NOT NULL DEFAULT 1,
-    is_admin INTEGER NOT NULL DEFAULT 0
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    disabled INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL
+    expires_at INTEGER NOT NULL,
+    ip TEXT,
+    user_agent TEXT
 );
 CREATE TABLE IF NOT EXISTS folders (
     id TEXT PRIMARY KEY,
@@ -46,7 +49,8 @@ CREATE TABLE IF NOT EXISTS shares (
     expires_at INTEGER,
     max_downloads INTEGER,
     download_count INTEGER NOT NULL DEFAULT 0,
-    revoked_at INTEGER
+    revoked_at INTEGER,
+    password_hash TEXT
 );
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     token_hash TEXT PRIMARY KEY,
@@ -61,9 +65,26 @@ CREATE TABLE IF NOT EXISTS activation_codes (
     created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
     created_at INTEGER NOT NULL,
     used_by TEXT REFERENCES users(id) ON DELETE SET NULL,
-    used_at INTEGER
+    used_at INTEGER,
+    expires_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_activation_codes_created ON activation_codes(created_at);
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT,
+    username TEXT,
+    action TEXT NOT NULL,
+    target TEXT,
+    detail TEXT,
+    ip TEXT,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at);
+CREATE TABLE IF NOT EXISTS login_rate (
+    ip TEXT PRIMARY KEY,
+    window_start INTEGER NOT NULL,
+    count INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS login_failures (
     username TEXT PRIMARY KEY,
     failed_count INTEGER NOT NULL,
@@ -102,6 +123,19 @@ def init_db(conn: sqlite3.Connection) -> None:
         )
     if "is_admin" not in user_columns:
         conn.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
+    if "disabled" not in user_columns:
+        conn.execute("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
+    share_columns = {row["name"] for row in conn.execute("PRAGMA table_info(shares)")}
+    if "password_hash" not in share_columns:
+        conn.execute("ALTER TABLE shares ADD COLUMN password_hash TEXT")
+    code_columns = {row["name"] for row in conn.execute("PRAGMA table_info(activation_codes)")}
+    if "expires_at" not in code_columns:
+        conn.execute("ALTER TABLE activation_codes ADD COLUMN expires_at INTEGER")
+    session_columns = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)")}
+    if "ip" not in session_columns:
+        conn.execute("ALTER TABLE sessions ADD COLUMN ip TEXT")
+    if "user_agent" not in session_columns:
+        conn.execute("ALTER TABLE sessions ADD COLUMN user_agent TEXT")
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(files)")}
     if "folder_id" not in columns:
         conn.execute(

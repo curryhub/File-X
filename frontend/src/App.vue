@@ -10,6 +10,9 @@ import ShareDialog from "./components/ShareDialog.vue";
 import MoveDialog from "./components/MoveDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import AdminPanel from "./components/AdminPanel.vue";
+import RenameDialog from "./components/RenameDialog.vue";
+import CopyDialog from "./components/CopyDialog.vue";
+import PreviewDialog from "./components/PreviewDialog.vue";
 
 const user = ref(null);
 const currentFolderId = ref(null);
@@ -21,6 +24,16 @@ const moveTargets = ref({ files: [], folders: [] });
 const selectedIds = ref([]);
 const settingsOpen = ref(false);
 const adminOpen = ref(false);
+const renameItem = ref(null);
+const copyItem = ref(null);
+const previewFile = ref(null);
+
+const searchQuery = ref("");
+const searchMode = ref(false);
+const searchResults = ref([]);
+const searchPage = ref(1);
+const searchTotal = ref(0);
+const pageSize = 20;
 
 async function loadFolder(id = currentFolderId.value) {
   if (id) {
@@ -41,7 +54,7 @@ async function loadFolder(id = currentFolderId.value) {
     selectedIds.value = [];
   } else {
     const [foldersRes, filesRes] = await Promise.all([api("/api/folders"), api("/api/files")]);
-    if (foldersRes.res.status === 401) {
+    if (foldersRes.res.status === 401 || filesRes.res.status === 401) {
       user.value = null;
       return;
     }
@@ -51,6 +64,48 @@ async function loadFolder(id = currentFolderId.value) {
     files.value = filesRes.data || [];
     selectedIds.value = [];
   }
+}
+
+async function openFolder(id) {
+  searchMode.value = false;
+  searchQuery.value = "";
+  await loadFolder(id);
+}
+
+async function openRoot() {
+  searchMode.value = false;
+  searchQuery.value = "";
+  await loadFolder(null);
+}
+
+async function runSearch(page = 1) {
+  const q = searchQuery.value.trim();
+  if (!q) {
+    searchMode.value = false;
+    searchResults.value = [];
+    searchTotal.value = 0;
+    await loadFolder(currentFolderId.value);
+    return;
+  }
+  searchMode.value = true;
+  const { res, data } = await api(
+    `/api/files/search?q=${encodeURIComponent(q)}&page=${page}&page_size=${pageSize}`
+  );
+  if (res.status === 401) {
+    user.value = null;
+    return;
+  }
+  if (res.status === 200) {
+    searchResults.value = data.items || [];
+    searchTotal.value = data.total || 0;
+    searchPage.value = data.page || page;
+    selectedIds.value = [];
+  }
+}
+
+async function refreshCurrent() {
+  if (searchMode.value) await runSearch(searchPage.value);
+  else await loadFolder(currentFolderId.value);
 }
 
 async function refresh() {
@@ -69,11 +124,17 @@ async function logout() {
   shareFile.value = null;
   moveTargets.value = { files: [], folders: [] };
   selectedIds.value = [];
+  searchMode.value = false;
+}
+
+function visibleFiles() {
+  return searchMode.value ? searchResults.value : files.value;
 }
 
 function selectedSplit() {
-  const fileIds = files.value.filter((f) => selectedIds.value.includes(f.id)).map((f) => f.id);
-  const folderIds = folders.value.filter((f) => selectedIds.value.includes(f.id)).map((f) => f.id);
+  const visibleFolders = searchMode.value ? [] : folders.value;
+  const fileIds = visibleFiles().filter((f) => selectedIds.value.includes(f.id)).map((f) => f.id);
+  const folderIds = visibleFolders.filter((f) => selectedIds.value.includes(f.id)).map((f) => f.id);
   return { fileIds, folderIds };
 }
 
@@ -100,14 +161,16 @@ async function deleteSelected() {
     method: "POST",
     json: { ids: fileIds, folder_ids: folderIds },
   });
-  if (res.status === 200) await loadFolder(currentFolderId.value);
-  else if (res.status === 401) user.value = null;
+  if (res.status === 200) {
+    selectedIds.value = [];
+    await refreshCurrent();
+  } else if (res.status === 401) user.value = null;
 }
 
 async function reloadAfterShare() {
-  await loadFolder(currentFolderId.value);
+  await refreshCurrent();
   if (shareFile.value) {
-    const updated = files.value.find((f) => f.id === shareFile.value.id);
+    const updated = visibleFiles().find((f) => f.id === shareFile.value.id);
     if (updated) shareFile.value = updated;
   }
 }
@@ -130,20 +193,24 @@ onMounted(refresh);
         <FolderBar
           :breadcrumbs="breadcrumbs"
           :current-folder-id="currentFolderId"
-          @open="loadFolder"
-          @root="loadFolder(null)"
-          @created="loadFolder(currentFolderId)"
+          @open="openFolder"
+          @root="openRoot"
+          @created="refreshCurrent"
         >
           <template #actions>
             <UploadForm
               :folder-id="currentFolderId"
-              @uploaded="loadFolder(currentFolderId)"
+              @uploaded="refreshCurrent"
               @unauthorized="user = null"
             />
           </template>
         </FolderBar>
       </section>
       <section class="panel table-panel">
+        <form class="search-bar" @submit.prevent="runSearch(1)">
+          <input v-model="searchQuery" type="search" placeholder="搜索文件" aria-label="搜索文件">
+          <button type="submit" class="btn btn-small">搜索</button>
+        </form>
         <div v-if="selectedIds.length" class="batch-bar">
           <span class="batch-count">已选 {{ selectedIds.length }} 项</span>
           <button type="button" class="btn btn-small" @click="downloadSelected">下载</button>
@@ -153,14 +220,27 @@ onMounted(refresh);
         </div>
         <FileTable
           v-model:selected-ids="selectedIds"
-          :folders="folders"
-          :files="files"
-          @open="loadFolder"
+          :folders="searchMode ? [] : folders"
+          :files="visibleFiles()"
+          @open="openFolder"
           @share="shareFile = $event"
           @move="moveTargets = { files: [$event], folders: [] }"
-          @deleted="loadFolder(currentFolderId)"
+          @rename="renameItem = $event"
+          @copy="copyItem = $event"
+          @preview="previewFile = $event"
+          @deleted="refreshCurrent"
           @unauthorized="user = null"
         />
+        <div v-if="searchMode && searchTotal > pageSize" class="pager">
+          <button type="button" class="btn btn-small" :disabled="searchPage <= 1" @click="runSearch(searchPage - 1)">上一页</button>
+          <span>{{ searchPage }} / {{ Math.ceil(searchTotal / pageSize) }}</span>
+          <button
+            type="button"
+            class="btn btn-small"
+            :disabled="searchPage * pageSize >= searchTotal"
+            @click="runSearch(searchPage + 1)"
+          >下一页</button>
+        </div>
       </section>
       <ShareDialog
         v-if="shareFile"
@@ -175,7 +255,27 @@ onMounted(refresh);
         :files="moveTargets.files"
         :folders="moveTargets.folders"
         @close="moveTargets = { files: [], folders: [] }"
-        @moved="moveTargets = { files: [], folders: [] }; loadFolder(currentFolderId)"
+        @moved="moveTargets = { files: [], folders: [] }; refreshCurrent()"
+      />
+      <RenameDialog
+        v-if="renameItem"
+        :key="`${renameItem.type}:${renameItem.id}`"
+        :item="renameItem"
+        @close="renameItem = null"
+        @renamed="renameItem = null; refreshCurrent()"
+      />
+      <CopyDialog
+        v-if="copyItem"
+        :key="`${copyItem.type}:${copyItem.id}`"
+        :item="copyItem"
+        @close="copyItem = null"
+        @copied="copyItem = null; refreshCurrent()"
+      />
+      <PreviewDialog
+        v-if="previewFile"
+        :key="previewFile.id"
+        :file="previewFile"
+        @close="previewFile = null"
       />
       <SettingsDialog
         v-if="settingsOpen"
@@ -185,7 +285,7 @@ onMounted(refresh);
       <AdminPanel
         v-if="adminOpen"
         :current-username="user.username"
-        @close="adminOpen = false; loadFolder(currentFolderId)"
+        @close="adminOpen = false; refreshCurrent()"
       />
     </section>
   </main>

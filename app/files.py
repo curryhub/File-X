@@ -1,4 +1,6 @@
+import logging
 import os
+import shutil
 import sqlite3
 import tempfile
 import uuid
@@ -6,13 +8,17 @@ import zipfile
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
+from app.audit import log_action
 from app.auth import get_current_user
 from app.db import get_db, utcnow
+
+logger = logging.getLogger(__name__)
 
 CHUNK_SIZE = 1024 * 1024
 MAX_FILENAME_LENGTH = 200
@@ -23,7 +29,9 @@ router = APIRouter(prefix="/api/files")
 
 def _serialize_file(conn, row, now: int) -> dict:
     shares = conn.execute(
-        "SELECT id, token, expires_at, max_downloads, download_count, created_at FROM shares"
+        "SELECT id, token, expires_at, max_downloads, download_count, created_at,"
+        " CASE WHEN password_hash IS NOT NULL THEN 1 ELSE 0 END AS has_password"
+        " FROM shares"
         " WHERE file_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)"
         " ORDER BY created_at DESC",
         (row["id"], now),
@@ -38,6 +46,23 @@ def _serialize_file(conn, row, now: int) -> dict:
         "folder_id": row["folder_id"],
         "shares": [dict(s) for s in shares],
     }
+
+
+def recover_filename(name: str) -> str:
+    try:
+        return name.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return name
+
+
+def check_quota(conn, user_id: str, extra_bytes: int, settings) -> None:
+    if settings.user_storage_quota <= 0:
+        return
+    used = conn.execute(
+        "SELECT COALESCE(SUM(size), 0) FROM files WHERE user_id = ?", (user_id,)
+    ).fetchone()[0]
+    if used + extra_bytes > settings.user_storage_quota:
+        raise HTTPException(status_code=413, detail="quota exceeded")
 
 
 def sanitize_filename(name: str) -> str:
@@ -102,7 +127,7 @@ async def upload_file(
     now = utcnow()
     expires_at = now + ttl if ttl > 0 else None
 
-    original_name = sanitize_filename(file.filename or "unnamed")
+    original_name = sanitize_filename(recover_filename(file.filename or "unnamed"))
     stored_name = uuid.uuid4().hex
     tmp_path = None
     total = 0
@@ -116,9 +141,9 @@ async def upload_file(
                 total += len(chunk)
                 if total > settings.max_upload_size:
                     raise HTTPException(status_code=413, detail="file too large")
-                tmp.write(chunk)
-        os.replace(tmp_path, settings.storage_dir / stored_name)
-        os.chmod(settings.storage_dir / stored_name, 0o600)
+                await run_in_threadpool(tmp.write, chunk)
+        await run_in_threadpool(os.replace, tmp_path, settings.storage_dir / stored_name)
+        await run_in_threadpool(os.chmod, settings.storage_dir / stored_name, 0o600)
         tmp_path = None
     finally:
         await file.close()
@@ -127,6 +152,15 @@ async def upload_file(
                 os.unlink(tmp_path)
             except FileNotFoundError:
                 pass
+
+    try:
+        check_quota(conn, user["id"], total, settings)
+    except HTTPException:
+        try:
+            os.unlink(settings.storage_dir / stored_name)
+        except OSError:
+            pass
+        raise
 
     file_id = uuid.uuid4().hex
     try:
@@ -140,9 +174,10 @@ async def upload_file(
         conn.rollback()
         try:
             os.unlink(settings.storage_dir / stored_name)
-        except FileNotFoundError:
+        except OSError:
             pass
         raise
+    log_action(conn, request, user, "file_upload", target=file_id, detail=original_name[:80])
     row = conn.execute(
         "SELECT id, original_name, size, content_type, created_at, expires_at, folder_id FROM files WHERE id = ?",
         (file_id,),
@@ -152,20 +187,32 @@ async def upload_file(
 
 class MoveRequest(BaseModel):
     folder_id: str | None = None
+    original_name: str | None = None
+
+
+class CopyRequest(BaseModel):
+    folder_id: str | None = None
 
 
 @router.patch("/{file_id}")
 def move_file(
     file_id: str,
     body: MoveRequest,
+    request: Request,
     user=Depends(get_current_user),
     conn=Depends(get_db),
 ):
-    row = _get_owned_file(conn, file_id, user["id"])
-    target = body.folder_id or None
-    if target:
-        _owned_folder_or_404(conn, target, user["id"])
-    conn.execute("UPDATE files SET folder_id = ? WHERE id = ?", (target, file_id))
+    _get_owned_file(conn, file_id, user["id"])
+    if "folder_id" in body.model_fields_set:
+        target = body.folder_id or None
+        if target:
+            _owned_folder_or_404(conn, target, user["id"])
+        conn.execute("UPDATE files SET folder_id = ? WHERE id = ?", (target, file_id))
+        log_action(conn, request, user, "file_move", target=file_id, detail=str(target or ""))
+    if body.original_name is not None:
+        cleaned = sanitize_filename(body.original_name)
+        conn.execute("UPDATE files SET original_name = ? WHERE id = ?", (cleaned, file_id))
+        log_action(conn, request, user, "file_rename", target=file_id, detail=cleaned[:80])
     conn.commit()
     now = utcnow()
     updated = conn.execute(
@@ -173,6 +220,120 @@ def move_file(
         (file_id,),
     ).fetchone()
     return _serialize_file(conn, updated, now)
+
+
+@router.post("/{file_id}/copy", status_code=201)
+def copy_file(
+    file_id: str,
+    request: Request,
+    body: CopyRequest | None = None,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    body = body or CopyRequest()
+    settings = request.app.state.settings
+    row = _get_owned_file(conn, file_id, user["id"])
+    if row["expires_at"] is not None and row["expires_at"] <= utcnow():
+        raise HTTPException(status_code=404, detail="not found")
+    target = body.folder_id or None
+    if target:
+        _owned_folder_or_404(conn, target, user["id"])
+    check_quota(conn, user["id"], row["size"], settings)
+    stored_name = uuid.uuid4().hex
+    src = settings.storage_dir / row["stored_name"]
+    if not src.is_file():
+        raise HTTPException(status_code=404, detail="not found")
+    shutil.copyfile(src, settings.storage_dir / stored_name)
+    os.chmod(settings.storage_dir / stored_name, 0o600)
+    new_id = uuid.uuid4().hex
+    now = utcnow()
+    try:
+        conn.execute(
+            "INSERT INTO files(id, user_id, folder_id, original_name, stored_name, size, content_type, created_at, expires_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                new_id,
+                user["id"],
+                target,
+                row["original_name"],
+                stored_name,
+                row["size"],
+                row["content_type"],
+                now,
+                row["expires_at"],
+            ),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        try:
+            os.unlink(settings.storage_dir / stored_name)
+        except OSError:
+            pass
+        raise
+    log_action(conn, request, user, "file_copy", target=new_id, detail=row["original_name"][:80])
+    created = conn.execute(
+        "SELECT id, original_name, size, content_type, created_at, expires_at, folder_id FROM files WHERE id = ?",
+        (new_id,),
+    ).fetchone()
+    return _serialize_file(conn, created, now)
+
+
+@router.get("/search")
+def search_files(
+    q: str = Query(default="", max_length=200),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    now = utcnow()
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    where = "user_id = ? AND (expires_at IS NULL OR expires_at > ?)"
+    params: list = [user["id"], now]
+    if q:
+        where += " AND original_name LIKE ? ESCAPE '\\'"
+        params.append(f"%{escaped}%")
+    total = conn.execute(f"SELECT COUNT(*) FROM files WHERE {where}", params).fetchone()[0]
+    offset = (page - 1) * page_size
+    rows = conn.execute(
+        "SELECT id, original_name, size, content_type, created_at, expires_at, folder_id"
+        f" FROM files WHERE {where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+        (*params, page_size, offset),
+    ).fetchall()
+    return {
+        "items": [_serialize_file(conn, row, now) for row in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@router.get("/{file_id}/preview")
+def preview_file(
+    file_id: str,
+    request: Request,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    settings = request.app.state.settings
+    row = _get_owned_file(conn, file_id, user["id"])
+    if row["expires_at"] is not None and row["expires_at"] <= utcnow():
+        raise HTTPException(status_code=404, detail="not found")
+    ct = (row["content_type"] or "").lower()
+    allowed = ct.startswith("image/") or ct.startswith("text/") or ct == "application/json"
+    if not allowed:
+        raise HTTPException(status_code=415, detail="preview not supported")
+    if row["size"] > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="file too large")
+    path = settings.storage_dir / row["stored_name"]
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="not found")
+    return FileResponse(
+        path,
+        media_type=ct or "application/octet-stream",
+        headers={"Content-Disposition": "inline"},
+    )
 
 
 def _get_owned_file(conn, file_id: str, user_id: str):
@@ -204,8 +365,9 @@ def delete_file(file_id: str, request: Request, user=Depends(get_current_user), 
     conn.commit()
     try:
         os.unlink(request.app.state.settings.storage_dir / row["stored_name"])
-    except FileNotFoundError:
-        pass
+    except OSError as exc:
+        logger.warning("unlink failed: %s", exc)
+    log_action(conn, request, user, "file_delete", target=file_id, detail=row["original_name"][:80])
     return Response(status_code=204)
 
 
@@ -312,14 +474,22 @@ def batch_delete(
     for row in all_files.values():
         try:
             os.unlink(storage_dir / row["stored_name"])
-        except FileNotFoundError:
-            pass
+        except OSError as exc:
+            logger.warning("unlink failed: %s", exc)
+    log_action(
+        conn,
+        request,
+        user,
+        "file_batch_delete",
+        detail=f"files={len(all_files)} folders={len(folder_rows)}",
+    )
     return {"deleted": len(all_files), "folders_deleted": len(folder_rows)}
 
 
 @router.post("/batch/move")
 def batch_move(
     body: BatchMoveRequest,
+    request: Request,
     user=Depends(get_current_user),
     conn=Depends(get_db),
 ):
@@ -350,6 +520,13 @@ def batch_move(
     except sqlite3.IntegrityError:
         conn.rollback()
         raise HTTPException(status_code=409, detail="folder already exists") from None
+    log_action(
+        conn,
+        request,
+        user,
+        "file_batch_move",
+        detail=f"files={len(file_rows)} folders={len(folder_rows)}",
+    )
     return {"moved": len(file_rows), "folders_moved": len(folder_rows)}
 
 
@@ -447,7 +624,7 @@ def batch_download(
     except Exception:
         try:
             os.unlink(tmp_path)
-        except FileNotFoundError:
+        except OSError:
             pass
         raise
     return FileResponse(

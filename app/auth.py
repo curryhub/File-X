@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
+from app.audit import log_action
 from app.db import get_db, utcnow
 from app.security import CSRF_COOKIE, ensure_csrf_cookie
 
@@ -100,12 +101,19 @@ def create_refresh_token(conn, user_id: str, ttl_seconds: int) -> str:
     return token
 
 
-def create_session(conn, user_id: str, ttl_seconds: int) -> str:
+def create_session(
+    conn,
+    user_id: str,
+    ttl_seconds: int,
+    ip: str = "",
+    user_agent: str = "",
+) -> str:
     token = secrets.token_urlsafe(32)
     now = utcnow()
     conn.execute(
-        "INSERT INTO sessions(token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
-        (_token_hash(token), user_id, now, now + ttl_seconds),
+        "INSERT INTO sessions(token_hash, user_id, created_at, expires_at, ip, user_agent)"
+        " VALUES (?,?,?,?,?,?)",
+        (_token_hash(token), user_id, now, now + ttl_seconds, ip, user_agent[:300]),
     )
     conn.commit()
     return token
@@ -116,8 +124,9 @@ def get_current_user(request: Request, conn=Depends(get_db)):
     if not token:
         raise HTTPException(status_code=401, detail="not authenticated")
     row = conn.execute(
-        "SELECT u.id, u.username, u.wipe_on_failure, u.is_admin FROM sessions s"
-        " JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+        "SELECT u.id, u.username, u.wipe_on_failure, u.is_admin, u.disabled FROM sessions s"
+        " JOIN users u ON u.id = s.user_id"
+        " WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled = 0",
         (_token_hash(token), utcnow()),
     ).fetchone()
     if row is None:
@@ -197,10 +206,38 @@ def _clear_auth_cookies(response: Response) -> None:
 
 def _issue_tokens(conn, request: Request, response: Response, user_id: str) -> None:
     settings = request.app.state.settings
-    session_token = create_session(conn, user_id, settings.session_expire_seconds)
+    ip = request.client.host if request and request.client else ""
+    user_agent = request.headers.get("user-agent", "") if request else ""
+    session_token = create_session(
+        conn, user_id, settings.session_expire_seconds, ip=ip, user_agent=user_agent
+    )
     _set_session_cookie(response, request, session_token)
     refresh_token = create_refresh_token(conn, user_id, settings.refresh_token_expire_seconds)
     _set_refresh_cookie(response, request, refresh_token)
+
+
+def _check_login_rate(conn, request: Request, settings) -> None:
+    if settings.login_rate_limit <= 0:
+        return
+    ip = request.client.host if request.client else "unknown"
+    now = utcnow()
+    row = conn.execute(
+        "SELECT window_start, count FROM login_rate WHERE ip = ?", (ip,)
+    ).fetchone()
+    if row is None or row["window_start"] <= now - settings.login_rate_window_seconds:
+        conn.execute(
+            "INSERT INTO login_rate(ip, window_start, count) VALUES (?,?,1)"
+            " ON CONFLICT(ip) DO UPDATE SET window_start = excluded.window_start, count = 1",
+            (ip, now),
+        )
+        conn.commit()
+        return
+    if row["count"] >= settings.login_rate_limit:
+        raise HTTPException(status_code=429, detail="too many attempts")
+    conn.execute(
+        "UPDATE login_rate SET count = count + 1 WHERE ip = ?", (ip,)
+    )
+    conn.commit()
 
 
 router = APIRouter(prefix="/api/auth")
@@ -244,8 +281,9 @@ def register(body: RegisterRequest, request: Request, response: Response, conn=D
                 raise HTTPException(status_code=400, detail="activation code required")
             cur = conn.execute(
                 "UPDATE activation_codes SET used_by = ?, used_at = ?"
-                " WHERE code = ? AND used_by IS NULL",
-                (user_id, now, code),
+                " WHERE code = ? AND used_by IS NULL"
+                " AND (expires_at IS NULL OR expires_at > ?)",
+                (user_id, now, code, now),
             )
             if cur.rowcount != 1:
                 raise HTTPException(status_code=400, detail="invalid activation code")
@@ -259,28 +297,36 @@ def register(body: RegisterRequest, request: Request, response: Response, conn=D
     conn.execute("DELETE FROM login_failures WHERE username = ?", (body.username,))
     conn.commit()
     _issue_tokens(conn, request, response, user_id)
+    log_action(conn, request, {"id": user_id, "username": body.username}, "register")
     return {"username": body.username}
 
 
 @router.post("/login")
 def login(body: LoginRequest, request: Request, response: Response, conn=Depends(get_db)):
     settings = request.app.state.settings
+    _check_login_rate(conn, request, settings)
     row = conn.execute(
-        "SELECT id, username, password_hash, wipe_on_failure FROM users WHERE username = ?",
+        "SELECT id, username, password_hash, wipe_on_failure, disabled FROM users WHERE username = ?",
         (body.username,),
     ).fetchone()
     if row is None:
         verify_password(body.password, _DUMMY_HASH)
         _bump_login_failure(conn, body.username)
+        log_action(conn, request, None, "login_failed", target=body.username)
         raise HTTPException(status_code=401, detail="invalid credentials")
-    if not verify_password(body.password, row["password_hash"]):
-        failures = _bump_login_failure(conn, body.username)
-        if (
-            settings.max_login_failures > 0
-            and row["wipe_on_failure"]
-            and failures >= settings.max_login_failures
-        ):
-            wipe_user_data(conn, row["id"], row["username"], settings)
+    if row["disabled"] or not verify_password(body.password, row["password_hash"]):
+        if not row["disabled"]:
+            failures = _bump_login_failure(conn, body.username)
+            if (
+                settings.max_login_failures > 0
+                and row["wipe_on_failure"]
+                and failures >= settings.max_login_failures
+            ):
+                wiped = wipe_user_data(conn, row["id"], row["username"], settings)
+                log_action(
+                    conn, request, row, "login_wipe", detail=f"files={wiped}"
+                )
+        log_action(conn, request, row, "login_failed", target=body.username)
         raise HTTPException(status_code=401, detail="invalid credentials")
     conn.execute("DELETE FROM login_failures WHERE username = ?", (body.username,))
     conn.commit()
@@ -295,6 +341,7 @@ def login(body: LoginRequest, request: Request, response: Response, conn=Depends
         )
     conn.commit()
     _issue_tokens(conn, request, response, row["id"])
+    log_action(conn, request, row, "login_success")
     return {"username": row["username"]}
 
 
@@ -322,6 +369,7 @@ def refresh(request: Request, conn=Depends(get_db)):
     conn.commit()
     response = JSONResponse({"username": row["username"]})
     _issue_tokens(conn, request, response, row["id"])
+    log_action(conn, request, row, "token_refresh")
     return response
 
 
@@ -338,6 +386,7 @@ def logout(request: Request, conn=Depends(get_db)):
         )
     if token or refresh_token:
         conn.commit()
+        log_action(conn, request, None, "logout")
     response = Response(status_code=204)
     _clear_auth_cookies(response)
     return response
@@ -351,6 +400,7 @@ def me(user=Depends(get_current_user)):
 @router.post("/change-username")
 def change_username(
     body: ChangeUsernameRequest,
+    request: Request,
     user=Depends(get_current_user),
     conn=Depends(get_db),
 ):
@@ -368,6 +418,7 @@ def change_username(
     except sqlite3.IntegrityError:
         conn.rollback()
         raise HTTPException(status_code=409, detail="username taken") from None
+    log_action(conn, request, {"id": user["id"], "username": body.username}, "change_username", detail=user["username"])
     return {"username": body.username}
 
 
@@ -394,4 +445,67 @@ def change_password(
     conn.execute("DELETE FROM login_failures WHERE username = ?", (user["username"],))
     conn.commit()
     _issue_tokens(conn, request, response, user["id"])
+    log_action(conn, request, user, "change_password")
     return {"username": user["username"]}
+
+
+@router.get("/sessions")
+def list_sessions(request: Request, user=Depends(get_current_user), conn=Depends(get_db)):
+    current = request.cookies.get(SESSION_COOKIE)
+    current_hash = _token_hash(current) if current else ""
+    rows = conn.execute(
+        "SELECT token_hash, created_at, expires_at, ip, user_agent FROM sessions"
+        " WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC",
+        (user["id"], utcnow()),
+    ).fetchall()
+    return [
+        {
+            "id": row["token_hash"][:12],
+            "created_at": row["created_at"],
+            "expires_at": row["expires_at"],
+            "ip": row["ip"] or "",
+            "user_agent": row["user_agent"] or "",
+            "current": row["token_hash"] == current_hash,
+        }
+        for row in rows
+    ]
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+def revoke_session(
+    session_id: str,
+    request: Request,
+    response: Response,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    rows = conn.execute(
+        "SELECT token_hash FROM sessions WHERE user_id = ? AND substr(token_hash, 1, 12) = ?",
+        (user["id"], session_id),
+    ).fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail="not found")
+    for row in rows:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (row["token_hash"],))
+    conn.commit()
+    current = request.cookies.get(SESSION_COOKIE)
+    if current and _token_hash(current) in {row["token_hash"] for row in rows}:
+        _clear_auth_cookies(response)
+    return Response(status_code=204)
+
+
+@router.post("/sessions/revoke-others")
+def revoke_other_sessions(request: Request, user=Depends(get_current_user), conn=Depends(get_db)):
+    current = request.cookies.get(SESSION_COOKIE)
+    current_hash = _token_hash(current) if current else ""
+    cur = conn.execute(
+        "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+        (user["id"], current_hash),
+    )
+    cur2 = conn.execute(
+        "DELETE FROM refresh_tokens WHERE user_id = ? AND token_hash != ?",
+        (user["id"], _token_hash(request.cookies.get(REFRESH_COOKIE, ""))),
+    )
+    conn.commit()
+    log_action(conn, request, user, "revoke_other_sessions", detail=f"revoked={cur.rowcount}")
+    return {"revoked": cur.rowcount, "refresh_revoked": cur2.rowcount}

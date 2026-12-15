@@ -27,6 +27,12 @@ def test_static_assets(client):
     assert "存储空间" in js.text
     assert "创建账号" in js.text
     assert "生成激活码" in js.text
+    assert "复制链接" in js.text
+    assert "重命名" in js.text
+    assert "预览" in js.text
+    assert "退出其他设备" in js.text
+    assert "审计日志" in js.text
+    assert "重置密码" in js.text
     assert "文件管理" not in js.text
     assert "清空全部文件" in js.text
     assert 'aria-label="设置"' in js.text or "设置" in js.text
@@ -35,6 +41,7 @@ def test_static_assets(client):
     assert client.get(css.group(1)).status_code == 200
     assert client.get("/static/logo.svg").status_code == 200
     assert client.get("/static/favicon.svg").status_code == 200
+    assert client.get("/static/share-countdown.js").status_code == 200
 
 
 def test_healthz(client):

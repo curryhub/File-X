@@ -7,7 +7,7 @@ const emit = defineEmits(["uploaded", "unauthorized"]);
 
 const dialogEl = ref(null);
 const fileInput = ref(null);
-const selectedFile = ref(null);
+const selectedFiles = ref([]);
 const dragActive = ref(false);
 const expiry = ref("");
 const customMinutes = ref("");
@@ -16,7 +16,7 @@ const uploading = ref(false);
 const error = ref("");
 
 function open() {
-  selectedFile.value = null;
+  selectedFiles.value = [];
   dragActive.value = false;
   expiry.value = "";
   customMinutes.value = "";
@@ -34,24 +34,24 @@ function chooseFile() {
 }
 
 function onPick(event) {
-  const file = event.target.files?.[0];
-  if (file) {
-    selectedFile.value = file;
+  const files = Array.from(event.target.files || []);
+  if (files.length) {
+    selectedFiles.value = files;
     error.value = "";
   }
 }
 
 function onDrop(event) {
   dragActive.value = false;
-  const file = event.dataTransfer?.files?.[0];
-  if (file) {
-    selectedFile.value = file;
+  const files = Array.from(event.dataTransfer?.files || []);
+  if (files.length) {
+    selectedFiles.value = files;
     error.value = "";
   }
 }
 
 async function upload() {
-  if (!selectedFile.value || uploading.value) return;
+  if (!selectedFiles.value.length || uploading.value) return;
   error.value = "";
   let expiresInSeconds;
   if (expiry.value === "custom") {
@@ -60,32 +60,39 @@ async function upload() {
     expiresInSeconds = Number(expiry.value);
   }
   uploading.value = true;
-  progress.value = 0;
+  let failed = false;
   try {
-    const { status } = await uploadFile(selectedFile.value, {
-      expiresInSeconds,
-      folderId: props.folderId,
-      onProgress: (pct) => { progress.value = pct; },
-    });
-    if (status === 201) {
-      uploading.value = false;
+    for (const file of selectedFiles.value) {
+      progress.value = 0;
+      try {
+        const { status } = await uploadFile(file, {
+          expiresInSeconds,
+          folderId: props.folderId,
+          onProgress: (pct) => { progress.value = pct; },
+        });
+        if (status === 201) continue;
+        if (status === 401) {
+          dialogEl.value.close();
+          emit("unauthorized");
+          return;
+        }
+        error.value = status === 413 ? "文件过大" : status === 422 ? "参数错误" : "上传失败";
+        failed = true;
+        break;
+      } catch {
+        error.value = "上传失败";
+        failed = true;
+        break;
+      }
+    }
+    if (!failed) {
       progress.value = null;
       dialogEl.value.close();
       emit("uploaded");
-    } else if (status === 413) {
-      error.value = "文件过大";
-    } else if (status === 401) {
-      dialogEl.value.close();
-      emit("unauthorized");
-    } else if (status === 422) {
-      error.value = "参数错误";
-    } else {
-      error.value = "上传失败";
     }
-  } catch {
-    error.value = "上传失败";
   } finally {
     uploading.value = false;
+    if (failed) progress.value = null;
   }
 }
 </script>
@@ -114,9 +121,10 @@ async function upload() {
         class="visually-hidden"
         tabindex="-1"
         aria-hidden="true"
+        multiple
         @change="onPick"
       >
-      <span v-if="selectedFile" class="selected-file">{{ selectedFile.name }}</span>
+      <span v-if="selectedFiles.length" class="selected-file">{{ selectedFiles.map((f) => f.name).join("、") }}</span>
     </div>
     <form class="upload-options" @submit.prevent="upload">
       <label class="field-inline">过期
@@ -142,7 +150,7 @@ async function upload() {
       </div>
       <p class="error">{{ error }}</p>
       <div class="button-row">
-        <button type="submit" class="btn btn-primary" :disabled="!selectedFile || uploading">上传</button>
+        <button type="submit" class="btn btn-primary" :disabled="!selectedFiles.length || uploading">上传</button>
         <button type="button" class="btn" :disabled="uploading" @click="close">关闭</button>
       </div>
     </form>

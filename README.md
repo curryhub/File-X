@@ -20,6 +20,10 @@ pnpm --dir frontend build
 
 打开 `http://127.0.0.1:8000/`。默认只监听回环地址；配置项见 `docs/config-spec.md`（`DATA_DIR`、`STORAGE_DIR`、`DEFAULT_EXPIRE_SECONDS`、`MAX_UPLOAD_SIZE`、`MAX_LOGIN_FAILURES`、`COOKIE_SECURE`、`PORT` 等）。
 
+功能概览：多用户注册（首个用户为管理员，其余需激活码或管理员创建）、多级文件夹、上传（多选/拖拽/进度）、下载与批量 zip 下载、分享（有效期/次数/访问密码/复制链接/倒计时）、重命名/移动/复制/删除/预览/搜索分页、文件过期自动删除、排序、设置（改名/改密/失败清空开关/退出其他设备）、后台管理（用户/激活码/审计日志）。
+
+运维脚本见 `scripts/backup.sh`、`scripts/restore.sh` 与 `deploy/`；API 文档：`http://127.0.0.1:8000/docs`。
+
 过期文件由进程内后台任务按 `CLEANUP_INTERVAL_SECONDS` 清理，也可手动执行：
 
 ```bash

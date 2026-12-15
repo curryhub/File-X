@@ -7,6 +7,7 @@ from app.db import connect, init_db, utcnow
 logger = logging.getLogger(__name__)
 STALE_TEMP_SECONDS = 86400
 LOGIN_FAILURE_WINDOW_SECONDS = 30 * 86400
+ORPHAN_GRACE_SECONDS = 3600
 
 
 def _sweep_stale_temp_files(settings: Settings, now: int) -> None:
@@ -14,7 +15,7 @@ def _sweep_stale_temp_files(settings: Settings, now: int) -> None:
         try:
             if path.stat().st_mtime <= now - STALE_TEMP_SECONDS:
                 path.unlink()
-        except FileNotFoundError:
+        except OSError:
             pass
 
 
@@ -45,6 +46,19 @@ def cleanup_once(settings: Settings, now: int | None = None) -> dict[str, int]:
         )
         conn.execute("DELETE FROM refresh_tokens WHERE expires_at <= ?", (now,))
         conn.commit()
+        referenced = {
+            row["stored_name"] for row in conn.execute("SELECT stored_name FROM files")
+        }
+        for path in settings.storage_dir.iterdir():
+            if not path.is_file() or path.name in referenced:
+                continue
+            if path.name.startswith(".tmp-"):
+                continue
+            try:
+                if path.stat().st_mtime <= now - ORPHAN_GRACE_SECONDS:
+                    path.unlink()
+            except OSError:
+                pass
         result = {"files": len(rows), "shares": share_count}
         logger.info("cleanup removed files=%d shares=%d", result["files"], result["shares"])
         return result

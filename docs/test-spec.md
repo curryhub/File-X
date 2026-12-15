@@ -8,7 +8,7 @@ pnpm --dir frontend build
 /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q
 ```
 
-2026-12-15 全量结果：147 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
+2026-12-15 全量结果：159 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
 
 ## 测试文件
 
@@ -25,6 +25,7 @@ pnpm --dir frontend build
 | `tests/test_folders.py` | 多级文件夹创建/列表/面包屑、重名/非法名/深度上限、跨用户隔离、上传/移动、递归删除、旧库迁移 |
 | `tests/test_cleanup.py` | 过期文件/分享清理、边界、幂等、磁盘缺失、临时文件清扫、超过 30 天的 login_failures 清理、日志、CLI 子进程 |
 | `tests/test_ui.py` | 构建产物 `/`、静态资源、logo/favicon、`/healthz` |
+| `tests/test_extended.py` | 分享访问密码/倒计时、文件与文件夹重命名/复制/预览、搜索分页、存储配额、非 UTF-8 文件名恢复、激活码批量/有效期/删除、管理员禁用/重置密码/审计日志、退出其他设备、登录 IP 限速、孤儿文件清理、访问日志 token 脱敏 |
 | `tests/test_activation.py` | 首个用户免激活码、非首个用户需激活码、激活码生成/列表/标记使用人/失败回滚/复用拒绝、管理员直接创建账号与权限 |
 | `tests/test_admin.py` | 首个用户为管理员、权限 401/403、用户列表与文件/文件夹/存储空间统计、已移除管理功能 404、删除用户与自我保护、级联清理、旧库迁移 |
 | `tests/test_refresh.py` | 访问令牌 30 分钟过期、刷新令牌签发/轮换/过期/复用拒绝、登出与改密与清空策略吊销刷新令牌、刷新接口 CSRF、清理过期刷新令牌、默认配置 |

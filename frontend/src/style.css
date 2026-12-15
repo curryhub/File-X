@@ -428,7 +428,7 @@ th:nth-child(6) {
 }
 
 th:nth-child(7) {
-  width: 200px;
+  width: 286px;
 }
 
 td.action-cell {
@@ -573,9 +573,9 @@ td:last-child {
 }
 
 .action-cell .btn-icon {
-  width: 38px;
-  min-height: 38px;
-  margin-inline-end: 0.25rem;
+  width: 32px;
+  min-height: 32px;
+  margin-inline-end: 0.15rem;
   border-color: transparent;
   background: transparent;
   opacity: 0;
@@ -1189,4 +1189,62 @@ tbody tr:focus-within .action-cell .btn-icon,
   border-block-end-color: var(--accent);
   color: var(--text);
   font-weight: 600;
+}
+
+
+.search-bar {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem 0.6rem;
+}
+
+.search-bar input {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+.search-bar .btn {
+  min-height: 38px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.preview-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-body {
+  max-height: 65dvh;
+  overflow: auto;
+  margin-block-end: 0.9rem;
+}
+
+.preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 60dvh;
+  margin-inline: auto;
+}
+
+.preview-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.admin-scroll-tall {
+  max-block-size: 55dvh;
 }

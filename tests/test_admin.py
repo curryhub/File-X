@@ -77,7 +77,7 @@ def test_removed_admin_features_return_404(client):
     upload(client, "a.txt")
     users = client.get("/api/admin/users").json()
     assert client.get("/api/admin/files").status_code == 404
-    assert client.patch(f"/api/admin/users/{users[0]['id']}", json={"is_admin": False}).status_code in (404, 405)
+    assert client.patch(f"/api/admin/users/{users[0]['id']}", json={"is_admin": False}).status_code == 422
     assert client.delete("/api/admin/files/missing").status_code == 404
 
 
