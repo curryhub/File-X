@@ -144,28 +144,64 @@ function updateCustomExpiry() {
 
 $("expiry").addEventListener("change", updateCustomExpiry);
 
-$("upload-form").addEventListener("submit", async (e) => {
+$("upload-form").addEventListener("submit", (e) => {
   e.preventDefault();
+  const form = e.target;
   const input = $("file");
   if (!input.files.length) return;
   const fd = new FormData();
   fd.append("file", input.files[0]);
   let expiry = $("expiry").value;
-  if (expiry === "custom") expiry = $("expiry-custom").value;
-  if (expiry !== "") fd.append("expires_in_seconds", expiry);
-  const res = await fetch("/api/files", { method: "POST", body: fd, credentials: "same-origin" });
-  if (res.status === 201) {
-    $("upload-error").textContent = "";
-    e.target.reset();
-    updateCustomExpiry();
-    await loadFiles();
-  } else if (res.status === 413) {
-    $("upload-error").textContent = "文件过大";
-  } else if (res.status === 401) {
-    showAuth();
-  } else {
-    $("upload-error").textContent = "上传失败";
+  if (expiry === "custom") {
+    const minutes = $("expiry-custom").value;
+    expiry = minutes === "" ? "" : String(Number(minutes) * 60);
   }
+  if (expiry !== "") fd.append("expires_in_seconds", expiry);
+
+  const progressBox = $("upload-progress");
+  const progressBar = $("upload-progress-bar");
+  const progressText = $("upload-progress-text");
+  const submit = form.querySelector("button[type=submit]");
+  progressBox.hidden = false;
+  progressBar.value = 0;
+  progressText.textContent = "0%";
+  submit.disabled = true;
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/files");
+  xhr.withCredentials = true;
+  xhr.upload.addEventListener("progress", (ev) => {
+    if (!ev.lengthComputable) return;
+    const pct = Math.round((ev.loaded / ev.total) * 100);
+    progressBar.value = pct;
+    progressText.textContent = `${pct}%`;
+  });
+  xhr.addEventListener("load", async () => {
+    submit.disabled = false;
+    progressBox.hidden = true;
+    if (xhr.status === 201) {
+      $("upload-error").textContent = "";
+      form.reset();
+      updateCustomExpiry();
+      await loadFiles();
+    } else if (xhr.status === 413) {
+      $("upload-error").textContent = "文件过大";
+    } else if (xhr.status === 401) {
+      showAuth();
+    } else {
+      $("upload-error").textContent = "上传失败";
+    }
+  });
+  xhr.addEventListener("error", () => {
+    submit.disabled = false;
+    progressBox.hidden = true;
+    $("upload-error").textContent = "上传失败";
+  });
+  xhr.addEventListener("abort", () => {
+    submit.disabled = false;
+    progressBox.hidden = true;
+  });
+  xhr.send(fd);
 });
 
 async function deleteFile(f) {
@@ -216,7 +252,9 @@ $("share-close").addEventListener("click", () => $("share-dialog").close());
 $("share-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const payload = {};
-  if ($("share-expiry").value !== "") payload.expires_in_seconds = Number($("share-expiry").value);
+  if ($("share-expiry").value !== "") {
+    payload.expires_in_seconds = Math.round(Number($("share-expiry").value) * 60);
+  }
   if ($("share-max").value !== "") payload.max_downloads = Number($("share-max").value);
   const { res } = await api(`/api/files/${shareFileId}/shares`, {
     method: "POST",
