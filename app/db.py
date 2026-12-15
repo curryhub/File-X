@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    wipe_on_failure INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -77,6 +78,11 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    user_columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+    if "wipe_on_failure" not in user_columns:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN wipe_on_failure INTEGER NOT NULL DEFAULT 1"
+        )
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(files)")}
     if "folder_id" not in columns:
         conn.execute(

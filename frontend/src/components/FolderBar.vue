@@ -53,15 +53,22 @@ async function deleteFolder(folder) {
   <div class="folder-bar">
     <div class="folder-head">
       <nav class="breadcrumbs" aria-label="路径">
-        <button type="button" class="link-btn" @click="$emit('root')">根目录</button>
-        <template v-for="crumb in breadcrumbs" :key="crumb.id">
+        <button type="button" class="link-btn" @click="$emit('root')">文件</button>
+        <template v-for="(crumb, index) in breadcrumbs" :key="crumb.id">
           <span class="crumb-sep">/</span>
-          <button type="button" class="link-btn" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
+          <span v-if="index === breadcrumbs.length - 1" class="crumb-current">{{ crumb.name }}</span>
+          <button v-else type="button" class="link-btn" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
         </template>
       </nav>
       <div class="folder-actions">
-        <button type="button" class="btn btn-primary" @click="openCreate">新建文件夹</button>
         <slot name="actions" />
+        <button type="button" class="btn" @click="openCreate">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <path d="M12 11v4M10 13h4"/>
+          </svg>
+          新建文件夹
+        </button>
       </div>
     </div>
     <p class="error">{{ error }}</p>

@@ -16,6 +16,7 @@
   --danger: #c81e1e;
   --danger-hover: #9b1c1c;
   --error: #b42318;
+  --success: #15803d;
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 20px;
@@ -42,6 +43,7 @@
     --danger: #ff8a8a;
     --danger-hover: #ffb3b3;
     --error: #ff9c9c;
+    --success: #4ade80;
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
     --shadow-md: 0 16px 40px rgb(0 0 0 / 0.45);
     --ring: 0 0 0 3px rgb(139 147 255 / 0.35);
@@ -134,6 +136,35 @@ select {
   border-color: transparent;
 }
 
+.btn-ink {
+  background: var(--text);
+  border-color: transparent;
+  color: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-ink:hover {
+  background: var(--text);
+  border-color: transparent;
+  opacity: 0.88;
+}
+
+.btn-icon {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.btn-icon-danger {
+  color: var(--danger);
+}
+
+.btn-icon-danger:hover {
+  color: var(--danger-hover);
+  border-color: var(--danger);
+}
+
 .btn-danger {
   color: var(--danger);
 }
@@ -152,7 +183,7 @@ select {
 
 /* Forms */
 
-input:not([type="file"]),
+input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
 select {
   width: 100%;
   min-height: 48px;
@@ -163,7 +194,7 @@ select {
   font-size: max(1rem, 1em);
 }
 
-input:not([type="file"]):focus-visible,
+input:not([type="file"]):not([type="checkbox"]):not([type="radio"]):focus-visible,
 select:focus-visible {
   border-color: var(--accent);
   box-shadow: var(--ring);
@@ -628,10 +659,9 @@ td:last-child .btn:last-child {
 
 .folder-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
 }
 
 .folder-actions {
@@ -644,24 +674,34 @@ td:last-child .btn:last-child {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
+  font-size: 1.15rem;
+  line-height: 1.4;
 }
 
 .crumb-sep {
   color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.crumb-current {
+  color: var(--text);
+  font-weight: 700;
 }
 
 .link-btn {
-  padding: 0.15rem 0.35rem;
+  padding: 0.1rem 0.25rem;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--accent);
+  color: var(--text-muted);
+  font-weight: 500;
   cursor: pointer;
 }
 
 .link-btn:hover {
   background: var(--accent-soft);
+  color: var(--text);
 }
 
 .folder-create {
@@ -777,4 +817,46 @@ td:last-child .btn:last-child {
   padding: 0;
   border: 0;
   white-space: nowrap;
+}
+
+
+.success {
+  margin: 0.35rem 0 0;
+  color: var(--success);
+  font-size: 0.9rem;
+}
+
+.settings-section {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.85rem;
+}
+
+.settings-section:first-of-type {
+  padding-block-start: 0;
+}
+
+.settings-section + .settings-section {
+  border-block-start: 1px solid var(--border);
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
 }

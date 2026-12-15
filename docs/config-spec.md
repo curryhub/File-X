@@ -12,7 +12,7 @@
 | `CLEANUP_INTERVAL_SECONDS` | `300` | ≥ 1 整数 | 后台清理循环间隔（`app/main.py`） |
 | `MAX_UPLOAD_SIZE` | `1073741824`（1 GiB） | ≥ 1 整数 | 上传流式计数上限，超出 413（`app/files.py`） |
 | `SESSION_EXPIRE_SECONDS` | `604800`（7 天） | ≥ 1 整数 | 会话有效期与 Cookie `max_age`（`app/auth.py`） |
-| `MAX_LOGIN_FAILURES` | `5` | ≥ 0 整数；0 禁用清空策略 | 登录密码连续输错达该次数清空该账号文件/文件夹/会话（`app/auth.py`） |
+| `MAX_LOGIN_FAILURES` | `5` | ≥ 0 整数；0 全局禁用清空策略 | 登录密码连续输错达该次数且用户开关开启时清空该账号文件/文件夹/会话（`app/auth.py`）；用户可在设置窗口通过 `GET/PATCH /api/settings` 开关 `users.wipe_on_failure`（旧库启动时自动补列，默认 1） |
 | `COOKIE_SECURE` | `false` | `true`/`false`（大小写不敏感） | 会话与 CSRF Cookie 的 `Secure` 标记（`app/auth.py`、`app/security.py`） |
 
 示例：

@@ -8,6 +8,7 @@ import UploadForm from "./components/UploadForm.vue";
 import FileTable from "./components/FileTable.vue";
 import ShareDialog from "./components/ShareDialog.vue";
 import MoveDialog from "./components/MoveDialog.vue";
+import SettingsDialog from "./components/SettingsDialog.vue";
 
 const user = ref(null);
 const currentFolderId = ref(null);
@@ -16,6 +17,7 @@ const folders = ref([]);
 const files = ref([]);
 const shareFile = ref(null);
 const moveFile = ref(null);
+const settingsOpen = ref(false);
 
 async function loadFolder(id = currentFolderId.value) {
   if (id) {
@@ -78,7 +80,11 @@ onMounted(refresh);
   <main>
     <AuthView v-if="!user" @authenticated="refresh" />
     <section v-else id="app-view">
-      <AppHeader :username="user.username" @logout="logout" />
+      <AppHeader
+        :username="user.username"
+        @logout="logout"
+        @open-settings="settingsOpen = true"
+      />
       <section class="panel folder-panel">
         <FolderBar
           :breadcrumbs="breadcrumbs"
@@ -121,6 +127,7 @@ onMounted(refresh);
         @close="moveFile = null"
         @moved="loadFolder(currentFolderId)"
       />
+      <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
     </section>
   </main>
 </template>

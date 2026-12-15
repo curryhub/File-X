@@ -45,3 +45,5 @@
 - 2026-12-15 pnpm 12 兼容修复：`frontend/pnpm-workspace.yaml` 改为 `allowBuilds: {esbuild: true}`（解决 ERR_PNPM_IGNORED_BUILDS）；`frontend/.npmrc` 设置共享 store + `package-import-method=copy`（解决共享 store 跨用户硬链接 chmod EPERM）。文档命令统一为 `pnpm --dir frontend install --child-concurrency=4`。
 
 - 2026-12-15 前端交互调整：上传改为「上传文件」按钮 + 弹窗（支持选择文件/拖入、弹窗内进度条与过期设置）；新建文件夹改为「新建文件夹」按钮 + 小弹窗输入名称；两个入口放到文件夹栏右侧。`pnpm --dir frontend build`、UI 测试与 ui-copy-guard 通过。
+
+- 2026-12-15 目录/操作区样式对齐网盘参考 + 设置窗口：面包屑改为“文件 / 文件夹 / 当前文件夹”（当前加粗）；操作区为深色「＋ 上传文件」与白底描边「新建文件夹」按钮并带 SVG 图标；顶栏用户名前增加齿轮设置按钮、退出改为图标按钮。设置窗口支持修改密码（`POST /api/auth/change-password`：校验当前密码、密码策略、轮换会话并注销其他会话、重置失败计数）与按账号开关“失败 N 次清空文件”（`GET/PATCH /api/settings`，`users.wipe_on_failure` 默认 1，旧库自动迁移）。108 项测试、ui-copy-guard 通过；仍受限于本机缺少 libatk 未做浏览器截图。

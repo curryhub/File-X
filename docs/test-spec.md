@@ -8,7 +8,7 @@ pnpm --dir frontend build
 /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q
 ```
 
-2026-12-15 全量结果：100 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
+2026-12-15 全量结果：108 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
 
 ## 测试文件
 
@@ -19,6 +19,7 @@ pnpm --dir frontend build
 | `tests/test_auth.py` | 注册/登录/登出/me、重复用户名、错误密码、非法用户名/密码、过期会话 |
 | `tests/test_security.py` | CSRF 缺失/错误 403、安全响应头、Secure Cookie、登录会话轮换、密码策略、文件名清洗、存储权限 |
 | `tests/test_login_wipe.py` | 输错 N 次清空该账号文件/文件夹/分享/会话、账号保留、计数重置、N=0 禁用、未知用户隔离 |
+| `tests/test_settings.py` | 用户设置读/改与校验、关闭开关阻止清空、重新开启生效、修改密码（校验当前密码/强度/会话轮换/旧密码失效/重置失败计数）、users 表迁移 |
 | `tests/test_files.py` | 上传/列表/下载/删除、用户隔离、过期、同名文件、特殊文件名、超限上传、DB 失败清理 |
 | `tests/test_shares.py` | 分享创建/公开页/下载、次数上限、链接过期、取消、文件过期、并发计数、HTML 转义 |
 | `tests/test_folders.py` | 多级文件夹创建/列表/面包屑、重名/非法名/深度上限、跨用户隔离、上传/移动、递归删除、旧库迁移 |

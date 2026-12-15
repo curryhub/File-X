@@ -24,21 +24,35 @@ logger = logging.getLogger(__name__)
 Username = Annotated[str, Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
 
 
+def _check_password_strength(value: str) -> str:
+    if not any(ch.isalpha() for ch in value) or not any(ch.isdigit() for ch in value):
+        raise ValueError("password must contain letters and digits")
+    return value
+
+
 class RegisterRequest(BaseModel):
     username: Username
     password: str = Field(min_length=10, max_length=128)
 
     @field_validator("password")
     @classmethod
-    def password_strength(cls, value: str) -> str:
-        if not any(ch.isalpha() for ch in value) or not any(ch.isdigit() for ch in value):
-            raise ValueError("password must contain letters and digits")
-        return value
+    def validate_password(cls, value: str) -> str:
+        return _check_password_strength(value)
 
 
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=1, max_length=128)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return _check_password_strength(value)
 
 
 def hash_password(password: str) -> str:
@@ -84,7 +98,7 @@ def get_current_user(request: Request, conn=Depends(get_db)):
     if not token:
         raise HTTPException(status_code=401, detail="not authenticated")
     row = conn.execute(
-        "SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id"
+        "SELECT u.id, u.username, u.wipe_on_failure FROM sessions s JOIN users u ON u.id = s.user_id"
         " WHERE s.token_hash = ? AND s.expires_at > ?",
         (_token_hash(token), utcnow()),
     ).fetchone()
@@ -172,7 +186,8 @@ def register(body: RegisterRequest, request: Request, response: Response, conn=D
 def login(body: LoginRequest, request: Request, response: Response, conn=Depends(get_db)):
     settings = request.app.state.settings
     row = conn.execute(
-        "SELECT id, username, password_hash FROM users WHERE username = ?", (body.username,)
+        "SELECT id, username, password_hash, wipe_on_failure FROM users WHERE username = ?",
+        (body.username,),
     ).fetchone()
     if row is None:
         verify_password(body.password, _DUMMY_HASH)
@@ -180,7 +195,11 @@ def login(body: LoginRequest, request: Request, response: Response, conn=Depends
         raise HTTPException(status_code=401, detail="invalid credentials")
     if not verify_password(body.password, row["password_hash"]):
         failures = _bump_login_failure(conn, body.username)
-        if settings.max_login_failures > 0 and failures >= settings.max_login_failures:
+        if (
+            settings.max_login_failures > 0
+            and row["wipe_on_failure"]
+            and failures >= settings.max_login_failures
+        ):
             wipe_user_data(conn, row["id"], row["username"], settings)
         raise HTTPException(status_code=401, detail="invalid credentials")
     conn.execute("DELETE FROM login_failures WHERE username = ?", (body.username,))
@@ -207,4 +226,30 @@ def logout(request: Request, conn=Depends(get_db)):
 
 @router.get("/me")
 def me(user=Depends(get_current_user)):
+    return {"username": user["username"]}
+
+
+@router.post("/change-password")
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    row = conn.execute(
+        "SELECT password_hash FROM users WHERE id = ?", (user["id"],)
+    ).fetchone()
+    if not verify_password(body.current_password, row["password_hash"]):
+        raise HTTPException(status_code=400, detail="invalid current password")
+    settings = request.app.state.settings
+    conn.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        (hash_password(body.new_password), user["id"]),
+    )
+    conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+    conn.execute("DELETE FROM login_failures WHERE username = ?", (user["username"],))
+    conn.commit()
+    token = create_session(conn, user["id"], settings.session_expire_seconds)
+    _set_session_cookie(response, request, token)
     return {"username": user["username"]}
