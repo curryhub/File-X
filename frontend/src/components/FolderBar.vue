@@ -4,15 +4,13 @@ import { api } from "../api";
 
 const props = defineProps({
   breadcrumbs: { type: Array, required: true },
-  folders: { type: Array, required: true },
   currentFolderId: { type: String, default: null },
 });
-const emit = defineEmits(["open", "root", "created", "deleted"]);
+const emit = defineEmits(["open", "root", "created"]);
 
 const dialogEl = ref(null);
 const newName = ref("");
 const dialogError = ref("");
-const error = ref("");
 
 function openCreate() {
   newName.value = "";
@@ -39,14 +37,6 @@ async function createFolder() {
     dialogError.value = "创建失败";
   }
 }
-
-async function deleteFolder(folder) {
-  if (!confirm(`删除文件夹 ${folder.name} 及其中所有文件?`)) return;
-  error.value = "";
-  const { res } = await api(`/api/folders/${folder.id}`, { method: "DELETE" });
-  if (res.status === 204) emit("deleted");
-  else error.value = "删除失败";
-}
 </script>
 
 <template>
@@ -71,17 +61,6 @@ async function deleteFolder(folder) {
         </button>
       </div>
     </div>
-    <p class="error">{{ error }}</p>
-
-    <ul v-if="folders.length" class="folder-list">
-      <li v-for="folder in folders" :key="folder.id" class="folder-card">
-        <button type="button" class="folder-open" @click="$emit('open', folder.id)">
-          <span class="folder-icon" aria-hidden="true">▸</span>
-          <span>{{ folder.name }}</span>
-        </button>
-        <button type="button" class="btn btn-small btn-danger" @click="deleteFolder(folder)">删除</button>
-      </li>
-    </ul>
 
     <dialog ref="dialogEl" class="dialog dialog-small">
       <h2 class="dialog-title">新建文件夹</h2>

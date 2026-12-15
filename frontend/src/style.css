@@ -153,7 +153,14 @@ select {
   width: 44px;
   min-height: 44px;
   padding: 0;
+  border-color: transparent;
   border-radius: 10px;
+  background: transparent;
+}
+
+.btn-icon:hover {
+  border-color: transparent;
+  background: var(--surface-subtle);
 }
 
 .btn-icon-danger {
@@ -162,7 +169,7 @@ select {
 
 .btn-icon-danger:hover {
   color: var(--danger-hover);
-  border-color: var(--danger);
+  border-color: transparent;
 }
 
 .btn-danger {
@@ -713,45 +720,6 @@ td:last-child .btn:last-child {
   margin: 0;
 }
 
-.folder-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.65rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.folder-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.45rem 0.55rem 0.45rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
-}
-
-.folder-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex: 1 1 auto;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-weight: 500;
-  text-align: start;
-  cursor: pointer;
-}
-
-.folder-icon {
-  color: var(--accent);
-}
-
 .move-form {
   display: grid;
   gap: 0.85rem;
@@ -859,4 +827,27 @@ td:last-child .btn:last-child {
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+
+.folder-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.folder-link:hover {
+  color: var(--accent);
+}
+
+.folder-link svg {
+  color: var(--accent);
+  flex: none;
 }

@@ -88,12 +88,10 @@ onMounted(refresh);
       <section class="panel folder-panel">
         <FolderBar
           :breadcrumbs="breadcrumbs"
-          :folders="folders"
           :current-folder-id="currentFolderId"
           @open="loadFolder"
           @root="loadFolder(null)"
           @created="loadFolder(currentFolderId)"
-          @deleted="loadFolder(currentFolderId)"
         >
           <template #actions>
             <UploadForm
@@ -106,7 +104,9 @@ onMounted(refresh);
       </section>
       <section class="panel table-panel">
         <FileTable
+          :folders="folders"
           :files="files"
+          @open="loadFolder"
           @share="shareFile = $event"
           @move="moveFile = $event"
           @deleted="loadFolder(currentFolderId)"
