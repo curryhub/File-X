@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import time
 from pathlib import Path
@@ -61,6 +62,12 @@ def connect(db_path: Path) -> sqlite3.Connection:
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.commit()
+    row = conn.execute("PRAGMA database_list").fetchone()
+    if row is not None and row[2]:
+        for suffix in ("", "-wal", "-shm"):
+            path = Path(f"{row[2]}{suffix}")
+            if path.exists():
+                os.chmod(path, 0o600)
 
 
 def get_db(request: "Request"):

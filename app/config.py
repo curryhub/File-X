@@ -14,6 +14,8 @@ class Settings:
     cleanup_interval_seconds: int
     max_upload_size: int
     session_expire_seconds: int
+    max_login_failures: int = 5
+    cookie_secure: bool = False
 
 
 def _int_env(env: Mapping[str, str], key: str, default: int, *, minimum: int, maximum: int | None = None) -> int:
@@ -30,6 +32,18 @@ def _int_env(env: Mapping[str, str], key: str, default: int, *, minimum: int, ma
     return value
 
 
+def _bool_env(env: Mapping[str, str], key: str, default: bool = False) -> bool:
+    raw = env.get(key)
+    if raw is None or raw == "":
+        return default
+    value = raw.strip().lower()
+    if value == "true":
+        return True
+    if value == "false":
+        return False
+    raise ValueError(f"{key} must be true or false, got {raw!r}")
+
+
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     env = os.environ if env is None else env
     data_dir = Path(env.get("DATA_DIR") or "./data")
@@ -41,9 +55,13 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     cleanup_interval_seconds = _int_env(env, "CLEANUP_INTERVAL_SECONDS", 300, minimum=1)
     max_upload_size = _int_env(env, "MAX_UPLOAD_SIZE", 1073741824, minimum=1)
     session_expire_seconds = _int_env(env, "SESSION_EXPIRE_SECONDS", 604800, minimum=1)
+    max_login_failures = _int_env(env, "MAX_LOGIN_FAILURES", 5, minimum=0)
+    cookie_secure = _bool_env(env, "COOKIE_SECURE", False)
 
     data_dir.mkdir(parents=True, exist_ok=True)
     storage_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(data_dir, 0o700)
+    os.chmod(storage_dir, 0o700)
 
     return Settings(
         data_dir=data_dir,
@@ -54,4 +72,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         cleanup_interval_seconds=cleanup_interval_seconds,
         max_upload_size=max_upload_size,
         session_expire_seconds=session_expire_seconds,
+        max_login_failures=max_login_failures,
+        cookie_secure=cookie_secure,
     )

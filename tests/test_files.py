@@ -85,6 +85,8 @@ def test_expires_zero_overrides_default(tmp_path):
         }
     )
     with TestClient(create_app(settings)) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
         register(client)
         r = upload(client, "a.txt", b"a", expires=0)
         assert r.status_code == 201
@@ -100,6 +102,8 @@ def test_default_expiry_applied(tmp_path):
         }
     )
     with TestClient(create_app(settings)) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
         register(client)
         r = upload(client, "a.txt", b"a")
         assert r.status_code == 201
@@ -153,6 +157,8 @@ def test_upload_too_large(tmp_path):
         }
     )
     with TestClient(create_app(settings)) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
         register(client)
         r = upload(client, "big.txt", b"0123456789")
         assert r.status_code == 413
@@ -195,6 +201,8 @@ def test_upload_db_failure_leaves_no_stored_file(tmp_path):
     settings = load_settings({"DATA_DIR": str(tmp_path / "d"), "STORAGE_DIR": str(tmp_path / "f")})
     app = create_app(settings)
     with TestClient(app, raise_server_exceptions=False) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
         register(client)
         real = connect(settings.data_dir / "file-x.db")
 

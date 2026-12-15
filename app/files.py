@@ -1,6 +1,7 @@
 import os
 import tempfile
 import uuid
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
@@ -10,6 +11,7 @@ from app.auth import get_current_user
 from app.db import get_db, utcnow
 
 CHUNK_SIZE = 1024 * 1024
+MAX_FILENAME_LENGTH = 200
 
 router = APIRouter(prefix="/api/files")
 
@@ -32,10 +34,17 @@ def _serialize_file(conn, row, now: int) -> dict:
     }
 
 
-def _display_filename(name: str) -> str:
-    name = name.replace("\\", "/")
-    name = name.rsplit("/", 1)[-1].strip()
-    return name or "unnamed"
+def sanitize_filename(name: str) -> str:
+    name = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    name = "".join(ch for ch in name if ord(ch) >= 32 and ord(ch) != 127).strip()
+    if name in ("", ".", ".."):
+        return "unnamed"
+    if len(name) > MAX_FILENAME_LENGTH:
+        suffix = Path(name).suffix
+        if len(suffix) > 20:
+            suffix = ""
+        name = name[: MAX_FILENAME_LENGTH - len(suffix)] + suffix
+    return name
 
 
 @router.get("")
@@ -65,7 +74,7 @@ async def upload_file(
     now = utcnow()
     expires_at = now + ttl if ttl > 0 else None
 
-    original_name = _display_filename(file.filename or "unnamed")
+    original_name = sanitize_filename(file.filename or "unnamed")
     stored_name = uuid.uuid4().hex
     tmp_path = None
     total = 0
@@ -81,6 +90,7 @@ async def upload_file(
                     raise HTTPException(status_code=413, detail="file too large")
                 tmp.write(chunk)
         os.replace(tmp_path, settings.storage_dir / stored_name)
+        os.chmod(settings.storage_dir / stored_name, 0o600)
         tmp_path = None
     finally:
         await file.close()

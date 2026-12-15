@@ -1,14 +1,16 @@
 import hashlib
 import hmac
 import secrets
-from typing import Annotated, Iterator
+from typing import Annotated
 
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
 
 from app.db import get_db, utcnow
+from app.security import CSRF_COOKIE, ensure_csrf_cookie
 
 SCRYPT_N = 2**14
 SCRYPT_R = 8
@@ -17,12 +19,23 @@ SCRYPT_DKLEN = 32
 SESSION_COOKIE = "session"
 
 Username = Annotated[str, Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
-Password = Annotated[str, Field(min_length=8, max_length=128)]
 
 
-class Credentials(BaseModel):
+class RegisterRequest(BaseModel):
     username: Username
-    password: Password
+    password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def password_strength(cls, value: str) -> str:
+        if not any(ch.isalpha() for ch in value) or not any(ch.isdigit() for ch in value):
+            raise ValueError("password must contain letters and digits")
+        return value
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
 
 
 def hash_password(password: str) -> str:
@@ -88,14 +101,23 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
         httponly=True,
         samesite="lax",
         path="/",
+        secure=request.app.state.settings.cookie_secure,
     )
 
 
 router = APIRouter(prefix="/api/auth")
 
 
+@router.get("/csrf")
+def csrf_token(request: Request):
+    token = request.cookies.get(CSRF_COOKIE) or secrets.token_urlsafe(32)
+    response = JSONResponse({"csrf_token": token})
+    ensure_csrf_cookie(request, response, token)
+    return response
+
+
 @router.post("/register", status_code=201)
-def register(body: Credentials, request: Request, response: Response, conn=Depends(get_db)):
+def register(body: RegisterRequest, request: Request, response: Response, conn=Depends(get_db)):
     user_id = secrets.token_urlsafe(16)
     try:
         conn.execute(
@@ -111,7 +133,7 @@ def register(body: Credentials, request: Request, response: Response, conn=Depen
 
 
 @router.post("/login")
-def login(body: Credentials, request: Request, response: Response, conn=Depends(get_db)):
+def login(body: LoginRequest, request: Request, response: Response, conn=Depends(get_db)):
     row = conn.execute(
         "SELECT id, username, password_hash FROM users WHERE username = ?", (body.username,)
     ).fetchone()
@@ -120,6 +142,10 @@ def login(body: Credentials, request: Request, response: Response, conn=Depends(
         raise HTTPException(status_code=401, detail="invalid credentials")
     if not verify_password(body.password, row["password_hash"]):
         raise HTTPException(status_code=401, detail="invalid credentials")
+    old_token = request.cookies.get(SESSION_COOKIE)
+    if old_token:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(old_token),))
+        conn.commit()
     token = create_session(conn, row["id"], request.app.state.settings.session_expire_seconds)
     _set_session_cookie(response, request, token)
     return {"username": row["username"]}

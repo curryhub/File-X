@@ -21,4 +21,6 @@ def client(settings):
 
     app = create_app(settings)
     with TestClient(app) as c:
+        c.get("/api/auth/csrf")
+        c.headers["X-CSRF-Token"] = c.cookies["csrf_token"]
         yield c
