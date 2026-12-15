@@ -159,6 +159,7 @@ async function deleteFile(file) {
             <input
               v-if="row.type === 'file'"
               type="checkbox"
+              class="row-check"
               :checked="selectedSet.has(row.id)"
               :aria-label="`选择 ${row.name}`"
               @change="toggleOne(row.id, $event.target.checked)"

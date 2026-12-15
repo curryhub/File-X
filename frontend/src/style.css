@@ -440,6 +440,23 @@ th {
   cursor: pointer;
 }
 
+.row-check {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+tbody tr:hover .row-check,
+.row-check:focus-visible,
+.row-check:checked {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .row-check {
+    opacity: 1;
+  }
+}
+
 .sort-trigger {
   display: inline-flex;
   align-items: center;
