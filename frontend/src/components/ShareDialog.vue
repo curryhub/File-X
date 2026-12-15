@@ -7,8 +7,8 @@ const emit = defineEmits(["close", "updated"]);
 
 const dialogEl = ref(null);
 const shares = ref([...(props.file.shares || [])]);
-const expiryMinutes = ref("");
-const maxDownloads = ref("");
+const expiryMinutes = ref("10");
+const maxDownloads = ref("1");
 const error = ref("");
 
 onMounted(() => {
@@ -25,8 +25,8 @@ async function createShare() {
   const { res, data } = await api(`/api/files/${props.file.id}/shares`, { method: "POST", json: payload });
   if (res.status === 201) {
     shares.value.unshift(data);
-    expiryMinutes.value = "";
-    maxDownloads.value = "";
+    expiryMinutes.value = "10";
+    maxDownloads.value = "1";
     emit("updated");
   } else {
     error.value = "创建失败";
