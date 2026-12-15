@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -52,11 +52,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(folders.router)
     app.include_router(shares.router)
 
-    static_dir = Path(__file__).parent / "static"
+    dist_dir = Path(__file__).parent / "static" / "dist"
 
     @app.get("/")
     def index(request: Request):
-        response = FileResponse(static_dir / "index.html")
+        index_file = dist_dir / "index.html"
+        if not index_file.is_file():
+            raise HTTPException(status_code=503, detail="frontend not built")
+        response = FileResponse(index_file)
         ensure_csrf_cookie(request, response)
         return response
 
@@ -64,7 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def healthz():
         return {"status": "ok"}
 
-    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    app.mount("/static", StaticFiles(directory=dist_dir, check_dir=False), name="static")
     return app
 
 
