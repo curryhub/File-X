@@ -3,7 +3,7 @@
 ## 命令
 
 ```bash
-/opt/kdev/agents/wenhu.shan/venvs/file-ops/bin/python -m pytest -q
+/opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q
 ```
 
 2026-12-14 全量结果：57 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。
@@ -24,10 +24,10 @@
 ## 真机验收配方
 
 ```bash
-cd /home/wenhu.shan/workspace/file-ops
+cd /home/wenhu.shan/workspace/file-x
 D=$(mktemp -d)
 PORT=18080
-DATA_DIR="$D" PORT=$PORT /opt/kdev/agents/wenhu.shan/venvs/file-ops/bin/python -m app.main &
+DATA_DIR="$D" PORT=$PORT /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m app.main &
 SPID=$!
 # 等 /healthz 就绪后：
 C="$D/cookies"

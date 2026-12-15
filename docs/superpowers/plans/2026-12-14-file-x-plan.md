@@ -6,9 +6,9 @@
 
 **Architecture:** Single-process FastAPI app with SQLite metadata (WAL, stdlib sqlite3), local UUID-named file storage, server-side sessions, static HTML/JS frontend, and an in-process asyncio cleanup task backed by a shared idempotent `cleanup_once()` function.
 
-**Tech Stack:** Python 3.13, FastAPI, uvicorn, python-multipart, SQLite, pytest, httpx; venv at `/opt/kdev/agents/wenhu.shan/venvs/file-ops`.
+**Tech Stack:** Python 3.13, FastAPI, uvicorn, python-multipart, SQLite, pytest, httpx; venv at `/opt/kdev/agents/wenhu.shan/venvs/file-x`.
 
-**Spec:** `docs/superpowers/specs/2026-12-14-file-ops-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-14-file-x-design.md`
 
 ## Global Constraints
 
@@ -50,7 +50,7 @@
 - [ ] **Step 1: Write failing config tests** in `tests/test_config.py`: defaults (host `127.0.0.1`, port `8000`, default expire `0`, cleanup interval `300`, max upload `1073741824`, session expire `604800`); `DATA_DIR`/`STORAGE_DIR` directories are created; invalid `PORT=abc`, `PORT=70000`, `DEFAULT_EXPIRE_SECONDS=-1`, `CLEANUP_INTERVAL_SECONDS=0`, `MAX_UPLOAD_SIZE=0`, `SESSION_EXPIRE_SECONDS=0` each raise `ValueError`.
 - [ ] **Step 2: Write failing DB test** in `tests/test_db.py`: after `init_db`, all four tables exist (`sqlite_master`), inserting a user/file/share works, deleting a file cascades to shares (`ON DELETE CASCADE`).
 - [ ] **Step 3: Run tests, verify they fail** (`pytest tests/test_config.py tests/test_db.py` → import/attribute errors).
-- [ ] **Step 4: Implement** `app/config.py`, `app/db.py`, `pyproject.toml` (deps + pytest config `testpaths = ["tests"]`), `app/__init__.py`, `tests/conftest.py` (`settings` fixture). Create venv `/opt/kdev/agents/wenhu.shan/venvs/file-ops` with `uv venv` and install deps with `uv pip install` (check `/opt/kdev/cache` reused).
+- [ ] **Step 4: Implement** `app/config.py`, `app/db.py`, `pyproject.toml` (deps + pytest config `testpaths = ["tests"]`), `app/__init__.py`, `tests/conftest.py` (`settings` fixture). Create venv `/opt/kdev/agents/wenhu.shan/venvs/file-x` with `uv venv` and install deps with `uv pip install` (check `/opt/kdev/cache` reused).
 - [ ] **Step 5: Run tests, verify PASS.**
 - [ ] **Step 6: Commit** (`git add ... && git commit -m "feat(config): add settings, sqlite schema and scaffold"`).
 

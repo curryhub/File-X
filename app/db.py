@@ -65,7 +65,7 @@ def init_db(conn: sqlite3.Connection) -> None:
 
 def get_db(request: "Request"):
     settings = request.app.state.settings
-    conn = connect(settings.data_dir / "fileops.db")
+    conn = connect(settings.data_dir / "file-x.db")
     try:
         yield conn
     finally:

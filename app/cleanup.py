@@ -19,7 +19,7 @@ def _sweep_stale_temp_files(settings: Settings, now: int) -> None:
 
 def cleanup_once(settings: Settings, now: int | None = None) -> dict[str, int]:
     now = utcnow() if now is None else now
-    conn = connect(settings.data_dir / "fileops.db")
+    conn = connect(settings.data_dir / "file-x.db")
     try:
         init_db(conn)
         _sweep_stale_temp_files(settings, now)

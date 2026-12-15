@@ -9,7 +9,7 @@ from app.db import connect, init_db, utcnow
 
 
 def seed(settings, files, shares=()):
-    conn = connect(settings.data_dir / "fileops.db")
+    conn = connect(settings.data_dir / "file-x.db")
     init_db(conn)
     now = utcnow()
     conn.execute(
@@ -64,7 +64,7 @@ def test_cleanup_deletes_expired_file_disk_db_and_shares(settings):
     assert not (settings.storage_dir / "old.bin").exists()
     assert (settings.storage_dir / "keep.bin").exists()
     assert (settings.storage_dir / "forever.bin").exists()
-    conn = connect(settings.data_dir / "fileops.db")
+    conn = connect(settings.data_dir / "file-x.db")
     file_ids = {r["id"] for r in conn.execute("SELECT id FROM files")}
     share_ids = {r["id"] for r in conn.execute("SELECT id FROM shares")}
     conn.close()
@@ -85,7 +85,7 @@ def test_cleanup_deletes_only_expired_shares(settings):
     )
     result = cleanup_once(settings, now=now)
     assert result == {"files": 0, "shares": 1}
-    conn = connect(settings.data_dir / "fileops.db")
+    conn = connect(settings.data_dir / "file-x.db")
     share_ids = {r["id"] for r in conn.execute("SELECT id FROM shares")}
     conn.close()
     assert share_ids == {"s_future", "s_none"}

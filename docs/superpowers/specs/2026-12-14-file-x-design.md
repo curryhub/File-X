@@ -22,12 +22,12 @@
 - 密码哈希使用标准库 `hashlib.scrypt`（随机盐）。会话为服务端随机会话表 + `HttpOnly; SameSite=Lax` Cookie，可失效/吊销。
 - 前端为静态单页 HTML + 原生 JS，由 FastAPI 静态托管，无构建链。
 - 依赖尽量少：`fastapi`、`uvicorn`、`python-multipart`；测试用 `pytest`、`httpx`。
-- 项目虚拟环境位于 `/opt/kdev/agents/wenhu.shan/venvs/file-ops`（共享机 R3 约定）。
+- 项目虚拟环境位于 `/opt/kdev/agents/wenhu.shan/venvs/file-x`（共享机 R3 约定）。
 
 ## 3. 目录结构
 
 ```
-file-ops/
+file-x/
   app/
     __init__.py
     main.py          # FastAPI 应用、路由、启动时后台清理任务
@@ -50,7 +50,7 @@ file-ops/
     test_config.py
     test_e2e_flow.py
   docs/
-    superpowers/specs/2026-12-14-file-ops-design.md
+    superpowers/specs/2026-12-14-file-x-design.md
     build-spec.md / test-spec.md / config-spec.md / dev-log.md 等（实现阶段补齐）
   AGENTS.md
   pyproject.toml
@@ -104,7 +104,7 @@ file-ops/
 
 | 变量 | 默认值 | 校验 |
 |---|---|---|
-| `DATA_DIR` | `./data` | 可创建目录；SQLite 位于 `$DATA_DIR/fileops.db` |
+| `DATA_DIR` | `./data` | 可创建目录；SQLite 位于 `$DATA_DIR/file-x.db` |
 | `STORAGE_DIR` | `$DATA_DIR/files` | 可创建目录 |
 | `HOST` | `127.0.0.1` | 字符串 |
 | `PORT` | `8000` | 1–65535 整数 |

@@ -53,7 +53,7 @@ def test_expiry_cleanup_e2e(client, settings):
     assert r.status_code == 201
     f = r.json()
 
-    conn = sqlite3.connect(settings.data_dir / "fileops.db")
+    conn = sqlite3.connect(settings.data_dir / "file-x.db")
     conn.execute("UPDATE files SET expires_at=? WHERE id=?", (utcnow() - 1, f["id"]))
     conn.commit()
     conn.close()

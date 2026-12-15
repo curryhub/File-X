@@ -32,7 +32,7 @@ def decode_filename(header: str) -> str:
 
 
 def db_conn(settings):
-    conn = sqlite3.connect(settings.data_dir / "fileops.db")
+    conn = sqlite3.connect(settings.data_dir / "file-x.db")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -196,7 +196,7 @@ def test_upload_db_failure_leaves_no_stored_file(tmp_path):
     app = create_app(settings)
     with TestClient(app, raise_server_exceptions=False) as client:
         register(client)
-        real = connect(settings.data_dir / "fileops.db")
+        real = connect(settings.data_dir / "file-x.db")
 
         class Failing:
             def __getattr__(self, name):

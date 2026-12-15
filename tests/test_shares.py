@@ -21,7 +21,7 @@ def create_share(client, file_id, **body):
 
 
 def db_conn(settings):
-    conn = sqlite3.connect(settings.data_dir / "fileops.db")
+    conn = sqlite3.connect(settings.data_dir / "file-x.db")
     conn.row_factory = sqlite3.Row
     return conn
 

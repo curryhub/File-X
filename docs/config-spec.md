@@ -4,7 +4,7 @@
 
 | 变量 | 默认值 | 校验 | 消费位置 |
 |---|---|---|---|
-| `DATA_DIR` | `./data` | 可创建目录 | SQLite 路径 `$DATA_DIR/fileops.db`（`app/db.py`、`app/cleanup.py`） |
+| `DATA_DIR` | `./data` | 可创建目录 | SQLite 路径 `$DATA_DIR/file-x.db`（`app/db.py`、`app/cleanup.py`） |
 | `STORAGE_DIR` | `$DATA_DIR/files` | 可创建目录 | 上传/下载/删除/清理（`app/files.py`、`app/shares.py`、`app/cleanup.py`） |
 | `HOST` | `127.0.0.1` | 字符串 | `app/main.py` 启动 uvicorn |
 | `PORT` | `8000` | 1–65535 整数 | `app/main.py` 启动 uvicorn |
@@ -16,9 +16,9 @@
 示例：
 
 ```bash
-DATA_DIR=/home/wenhu.shan/file-ops-data \
-STORAGE_DIR=/home/wenhu.shan/file-ops-data/files \
+DATA_DIR=/home/wenhu.shan/file-x-data \
+STORAGE_DIR=/home/wenhu.shan/file-x-data/files \
 DEFAULT_EXPIRE_SECONDS=86400 \
 MAX_UPLOAD_SIZE=104857600 \
-/opt/kdev/agents/wenhu.shan/venvs/file-ops/bin/python -m app.main
+/opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m app.main
 ```

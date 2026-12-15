@@ -65,7 +65,7 @@ def test_short_password(client):
 
 def test_expired_session(client, settings):
     register(client)
-    conn = sqlite3.connect(settings.data_dir / "fileops.db")
+    conn = sqlite3.connect(settings.data_dir / "file-x.db")
     conn.execute("UPDATE sessions SET expires_at=?", (utcnow() - 1,))
     conn.commit()
     conn.close()

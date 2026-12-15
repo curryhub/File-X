@@ -29,7 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        conn = connect(settings.data_dir / "fileops.db")
+        conn = connect(settings.data_dir / "file-x.db")
         init_db(conn)
         conn.close()
         task = asyncio.create_task(_cleanup_loop(settings))
