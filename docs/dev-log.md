@@ -74,3 +74,5 @@
 - 2026-12-15 操作按钮恢复常显（撤销悬浮才显示）；行勾选框保持悬浮/选中显示。
 
 - 2026-12-15 修正：操作按钮恢复“悬浮到行才显示”，且操作列不再被超长文本的 overflow/ellipsis 裁切（action-cell 设为 overflow visible 并调整列宽/内边距）。
+
+- 2026-12-15 令牌过期与刷新：访问令牌（session Cookie）默认 30 分钟（`SESSION_EXPIRE_SECONDS=1800`），新增刷新令牌（`refresh_token` Cookie，Path `/api/auth`，默认 30 天 `REFRESH_TOKEN_EXPIRE_SECONDS`，`refresh_tokens` 表存 SHA-256 哈希）；`POST /api/auth/refresh`（需 CSRF）校验后吊销旧刷新令牌并轮换签发新访问+刷新令牌；登出/改密/登录失败清空均吊销对应刷新令牌；清理任务删除过期刷新令牌；前端 `api()` 与 XHR 上传在 401 时自动单飞刷新并重试一次。130 项测试通过。

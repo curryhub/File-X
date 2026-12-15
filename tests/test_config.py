@@ -11,7 +11,7 @@ def test_defaults(tmp_path):
     assert s.default_expire_seconds == 0
     assert s.cleanup_interval_seconds == 300
     assert s.max_upload_size == 1073741824
-    assert s.session_expire_seconds == 604800
+    assert s.session_expire_seconds == 1800
     assert s.data_dir == tmp_path / "data"
     assert s.storage_dir == tmp_path / "files"
 
@@ -40,6 +40,7 @@ def test_storage_dir_defaults_under_data_dir(tmp_path):
         ("CLEANUP_INTERVAL_SECONDS", "0"),
         ("MAX_UPLOAD_SIZE", "0"),
         ("SESSION_EXPIRE_SECONDS", "0"),
+        ("REFRESH_TOKEN_EXPIRE_SECONDS", "0"),
         ("MAX_LOGIN_FAILURES", "-1"),
         ("MAX_LOGIN_FAILURES", "abc"),
         ("COOKIE_SECURE", "maybe"),

@@ -16,6 +16,7 @@ class Settings:
     session_expire_seconds: int
     max_login_failures: int = 5
     cookie_secure: bool = False
+    refresh_token_expire_seconds: int = 2592000
 
 
 def _int_env(env: Mapping[str, str], key: str, default: int, *, minimum: int, maximum: int | None = None) -> int:
@@ -54,7 +55,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     default_expire_seconds = _int_env(env, "DEFAULT_EXPIRE_SECONDS", 0, minimum=0)
     cleanup_interval_seconds = _int_env(env, "CLEANUP_INTERVAL_SECONDS", 300, minimum=1)
     max_upload_size = _int_env(env, "MAX_UPLOAD_SIZE", 1073741824, minimum=1)
-    session_expire_seconds = _int_env(env, "SESSION_EXPIRE_SECONDS", 604800, minimum=1)
+    session_expire_seconds = _int_env(env, "SESSION_EXPIRE_SECONDS", 1800, minimum=1)
+    refresh_token_expire_seconds = _int_env(
+        env, "REFRESH_TOKEN_EXPIRE_SECONDS", 2592000, minimum=1
+    )
     max_login_failures = _int_env(env, "MAX_LOGIN_FAILURES", 5, minimum=0)
     cookie_secure = _bool_env(env, "COOKIE_SECURE", False)
 
@@ -74,4 +78,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         session_expire_seconds=session_expire_seconds,
         max_login_failures=max_login_failures,
         cookie_secure=cookie_secure,
+        refresh_token_expire_seconds=refresh_token_expire_seconds,
     )

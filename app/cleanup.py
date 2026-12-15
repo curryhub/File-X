@@ -43,6 +43,7 @@ def cleanup_once(settings: Settings, now: int | None = None) -> dict[str, int]:
             "DELETE FROM login_failures WHERE updated_at < ?",
             (now - LOGIN_FAILURE_WINDOW_SECONDS,),
         )
+        conn.execute("DELETE FROM refresh_tokens WHERE expires_at <= ?", (now,))
         conn.commit()
         result = {"files": len(rows), "shares": share_count}
         logger.info("cleanup removed files=%d shares=%d", result["files"], result["shares"])

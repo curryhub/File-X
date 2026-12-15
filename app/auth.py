@@ -18,6 +18,8 @@ SCRYPT_R = 8
 SCRYPT_P = 1
 SCRYPT_DKLEN = 32
 SESSION_COOKIE = "session"
+REFRESH_COOKIE = "refresh_token"
+REFRESH_COOKIE_PATH = "/api/auth"
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +84,17 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def create_refresh_token(conn, user_id: str, ttl_seconds: int) -> str:
+    token = secrets.token_urlsafe(48)
+    now = utcnow()
+    conn.execute(
+        "INSERT INTO refresh_tokens(token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
+        (_token_hash(token), user_id, now, now + ttl_seconds),
+    )
+    conn.commit()
+    return token
+
+
 def create_session(conn, user_id: str, ttl_seconds: int) -> str:
     token = secrets.token_urlsafe(32)
     now = utcnow()
@@ -130,6 +143,7 @@ def wipe_user_data(conn, user_id: str, username: str, settings) -> int:
     conn.execute("DELETE FROM folders WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM files WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM refresh_tokens WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM login_failures WHERE username = ?", (username,))
     conn.commit()
     for row in rows:
@@ -151,6 +165,31 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
         path="/",
         secure=request.app.state.settings.cookie_secure,
     )
+
+
+def _set_refresh_cookie(response: Response, request: Request, token: str) -> None:
+    response.set_cookie(
+        REFRESH_COOKIE,
+        token,
+        max_age=request.app.state.settings.refresh_token_expire_seconds,
+        httponly=True,
+        samesite="lax",
+        path=REFRESH_COOKIE_PATH,
+        secure=request.app.state.settings.cookie_secure,
+    )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH)
+
+
+def _issue_tokens(conn, request: Request, response: Response, user_id: str) -> None:
+    settings = request.app.state.settings
+    session_token = create_session(conn, user_id, settings.session_expire_seconds)
+    _set_session_cookie(response, request, session_token)
+    refresh_token = create_refresh_token(conn, user_id, settings.refresh_token_expire_seconds)
+    _set_refresh_cookie(response, request, refresh_token)
 
 
 router = APIRouter(prefix="/api/auth")
@@ -177,8 +216,7 @@ def register(body: RegisterRequest, request: Request, response: Response, conn=D
         raise HTTPException(status_code=409, detail="username taken") from None
     conn.execute("DELETE FROM login_failures WHERE username = ?", (body.username,))
     conn.commit()
-    token = create_session(conn, user_id, request.app.state.settings.session_expire_seconds)
-    _set_session_cookie(response, request, token)
+    _issue_tokens(conn, request, response, user_id)
     return {"username": body.username}
 
 
@@ -207,10 +245,42 @@ def login(body: LoginRequest, request: Request, response: Response, conn=Depends
     old_token = request.cookies.get(SESSION_COOKIE)
     if old_token:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(old_token),))
-        conn.commit()
-    token = create_session(conn, row["id"], settings.session_expire_seconds)
-    _set_session_cookie(response, request, token)
+    old_refresh = request.cookies.get(REFRESH_COOKIE)
+    if old_refresh:
+        conn.execute(
+            "UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?",
+            (utcnow(), _token_hash(old_refresh)),
+        )
+    conn.commit()
+    _issue_tokens(conn, request, response, row["id"])
     return {"username": row["username"]}
+
+
+@router.post("/refresh")
+def refresh(request: Request, conn=Depends(get_db)):
+    raw = request.cookies.get(REFRESH_COOKIE)
+    if not raw:
+        response = JSONResponse({"detail": "invalid refresh token"}, status_code=401)
+        _clear_auth_cookies(response)
+        return response
+    now = utcnow()
+    token_hash = _token_hash(raw)
+    row = conn.execute(
+        "SELECT u.id, u.username FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id"
+        " WHERE rt.token_hash = ? AND rt.revoked_at IS NULL AND rt.expires_at > ?",
+        (token_hash, now),
+    ).fetchone()
+    if row is None:
+        response = JSONResponse({"detail": "invalid refresh token"}, status_code=401)
+        _clear_auth_cookies(response)
+        return response
+    conn.execute(
+        "UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?", (now, token_hash)
+    )
+    conn.commit()
+    response = JSONResponse({"username": row["username"]})
+    _issue_tokens(conn, request, response, row["id"])
+    return response
 
 
 @router.post("/logout", status_code=204)
@@ -218,9 +288,16 @@ def logout(request: Request, conn=Depends(get_db)):
     token = request.cookies.get(SESSION_COOKIE)
     if token:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
+    refresh_token = request.cookies.get(REFRESH_COOKIE)
+    if refresh_token:
+        conn.execute(
+            "UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?",
+            (utcnow(), _token_hash(refresh_token)),
+        )
+    if token or refresh_token:
         conn.commit()
     response = Response(status_code=204)
-    response.delete_cookie(SESSION_COOKIE, path="/")
+    _clear_auth_cookies(response)
     return response
 
 
@@ -248,8 +325,8 @@ def change_password(
         (hash_password(body.new_password), user["id"]),
     )
     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
+    conn.execute("DELETE FROM refresh_tokens WHERE user_id = ?", (user["id"],))
     conn.execute("DELETE FROM login_failures WHERE username = ?", (user["username"],))
     conn.commit()
-    token = create_session(conn, user["id"], settings.session_expire_seconds)
-    _set_session_cookie(response, request, token)
+    _issue_tokens(conn, request, response, user["id"])
     return {"username": user["username"]}
