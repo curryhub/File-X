@@ -28,6 +28,9 @@ frontend/
     main.js
     App.vue
     style.css           # 由现有设计 tokens 迁移
+  public/
+    logo.svg            # File X 品牌 logo（圆角渐变方块 + 文档 + X 标识）
+    favicon.svg         # 站点图标
     api.js              # fetch/XHR 封装，自动带 CSRF 头
     components/
       AuthView.vue
@@ -44,6 +47,7 @@ frontend/
 - 删除旧 `app/static/{index.html,app.js,style.css}`。
 - 运行与测试前需 `pnpm --dir frontend install && pnpm --dir frontend build`；pnpm store 使用 `/opt/kdev/cache/pnpm`。
 - 功能与交互保持一致：无解释性文案（D16）、空态标签、深浅色、移动端堆叠表格、上传进度条、分钟单位。
+- **Logo**：新增 `frontend/public/logo.svg`（靛蓝→紫渐变圆角方块，内含白色文件轮廓与 X 标记）与 `favicon.svg`；登录卡片与顶栏品牌处展示 logo（`/static/logo.svg`），页面 `<link rel="icon" href="/static/favicon.svg">`。
 
 ### 2.2 CSRF 配合
 
