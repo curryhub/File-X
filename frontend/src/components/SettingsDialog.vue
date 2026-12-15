@@ -2,8 +2,12 @@
 import { computed, onMounted, ref } from "vue";
 import { api } from "../api";
 
-const emit = defineEmits(["close"]);
+const emit = defineEmits(["close", "username-changed"]);
 const dialogEl = ref(null);
+const newUsername = ref("");
+const usernameMessage = ref("");
+const usernameError = ref("");
+const savingUsername = ref(false);
 const currentPassword = ref("");
 const newPassword = ref("");
 const passwordMessage = ref("");
@@ -25,6 +29,31 @@ onMounted(async () => {
     maxFailures.value = data.max_login_failures;
   }
 });
+
+async function changeUsername() {
+  usernameError.value = "";
+  usernameMessage.value = "";
+  savingUsername.value = true;
+  try {
+    const { res, data } = await api("/api/auth/change-username", {
+      method: "POST",
+      json: { username: newUsername.value },
+    });
+    if (res.status === 200) {
+      newUsername.value = "";
+      usernameMessage.value = "用户名已修改";
+      emit("username-changed", data.username);
+    } else if (res.status === 409) {
+      usernameError.value = "用户名已存在";
+    } else if (res.status === 422) {
+      usernameError.value = "用户名需 3-64 位字母数字下划线点横线";
+    } else {
+      usernameError.value = "修改失败";
+    }
+  } finally {
+    savingUsername.value = false;
+  }
+}
 
 async function changePassword() {
   passwordError.value = "";
@@ -70,6 +99,17 @@ async function toggleWipe(event) {
 <template>
   <dialog ref="dialogEl" class="dialog dialog-small" @close="$emit('close')">
     <h2 class="dialog-title">设置</h2>
+    <form class="settings-section" @submit.prevent="changeUsername">
+      <h3 class="settings-title">修改用户名</h3>
+      <label class="field">新用户名
+        <input v-model="newUsername" autocomplete="username" required minlength="3" maxlength="64">
+      </label>
+      <p v-if="usernameError" class="error">{{ usernameError }}</p>
+      <p v-if="usernameMessage" class="success">{{ usernameMessage }}</p>
+      <div class="button-row">
+        <button type="submit" class="btn btn-primary" :disabled="savingUsername">保存用户名</button>
+      </div>
+    </form>
     <form class="settings-section" @submit.prevent="changePassword">
       <h3 class="settings-title">修改密码</h3>
       <label class="field">当前密码

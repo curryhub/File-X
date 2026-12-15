@@ -177,7 +177,11 @@ onMounted(refresh);
         @close="moveTargets = { files: [], folders: [] }"
         @moved="moveTargets = { files: [], folders: [] }; loadFolder(currentFolderId)"
       />
-      <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
+      <SettingsDialog
+        v-if="settingsOpen"
+        @close="settingsOpen = false"
+        @username-changed="user.username = $event"
+      />
       <AdminPanel
         v-if="adminOpen"
         :current-username="user.username"

@@ -47,6 +47,10 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ChangeUsernameRequest(BaseModel):
+    username: Username
+
+
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=10, max_length=128)
@@ -311,6 +315,29 @@ def logout(request: Request, conn=Depends(get_db)):
 @router.get("/me")
 def me(user=Depends(get_current_user)):
     return {"username": user["username"], "is_admin": bool(user["is_admin"])}
+
+
+@router.post("/change-username")
+def change_username(
+    body: ChangeUsernameRequest,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    if body.username == user["username"]:
+        return {"username": user["username"]}
+    try:
+        conn.execute(
+            "UPDATE users SET username = ? WHERE id = ?", (body.username, user["id"])
+        )
+        conn.execute(
+            "DELETE FROM login_failures WHERE username IN (?, ?)",
+            (user["username"], body.username),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        raise HTTPException(status_code=409, detail="username taken") from None
+    return {"username": body.username}
 
 
 @router.post("/change-password")

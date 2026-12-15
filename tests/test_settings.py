@@ -181,3 +181,50 @@ def test_reenabling_wipe_clears_all_users_files(settings):
             "/api/auth/login", json={"username": "bob", "password": "Abcdefgh12"}
         ).status_code == 200
         assert client.get("/api/files").json() == []
+
+
+def test_change_username_flow(settings):
+    with TestClient(create_app(settings)) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
+        register(client)
+        r = client.post("/api/auth/change-username", json={"username": "alice_new"})
+        assert r.status_code == 200
+        assert r.json() == {"username": "alice_new"}
+        assert client.get("/api/auth/me").json()["username"] == "alice_new"
+        assert client.get("/api/settings").status_code == 200
+
+        client.post("/api/auth/logout")
+        assert client.post(
+            "/api/auth/login", json={"username": "alice", "password": "Abcdefgh12"}
+        ).status_code == 401
+        assert client.post(
+            "/api/auth/login", json={"username": "alice_new", "password": "Abcdefgh12"}
+        ).status_code == 200
+
+
+def test_change_username_validation_and_conflict(client):
+    assert client.post("/api/auth/change-username", json={"username": "newname"}).status_code == 401
+    register(client, "alice")
+    for bad in ("ab", "a b", "x" * 65):
+        assert client.post("/api/auth/change-username", json={"username": bad}).status_code == 422
+    client.post("/api/auth/logout")
+    register(client, "bob")
+    client.post("/api/auth/logout")
+    client.post("/api/auth/login", json={"username": "alice", "password": "Abcdefgh12"})
+    assert client.post("/api/auth/change-username", json={"username": "bob"}).status_code == 409
+
+
+def test_change_username_resets_login_failures(client, settings):
+    register(client)
+    client.post("/api/auth/logout")
+    for _ in range(4):
+        client.post("/api/auth/login", json={"username": "alice", "password": "Wrongpass99"})
+    assert client.post(
+        "/api/auth/login", json={"username": "alice", "password": "Abcdefgh12"}
+    ).status_code == 200
+    assert client.post("/api/auth/change-username", json={"username": "renamed"}).status_code == 200
+    conn = connect(settings.data_dir / "file-x.db")
+    count = conn.execute("SELECT COUNT(*) FROM login_failures").fetchone()[0]
+    conn.close()
+    assert count == 0
