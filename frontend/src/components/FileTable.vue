@@ -150,7 +150,7 @@ async function deleteFile(file) {
               </span>
             </button>
           </th>
-          <th>操作</th>
+          <th><span class="visually-hidden">操作</span></th>
         </tr>
       </thead>
       <tbody>
