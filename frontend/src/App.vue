@@ -79,21 +79,24 @@ onMounted(refresh);
     <AuthView v-if="!user" @authenticated="refresh" />
     <section v-else id="app-view">
       <AppHeader :username="user.username" @logout="logout" />
-      <FolderBar
-        :breadcrumbs="breadcrumbs"
-        :folders="folders"
-        :current-folder-id="currentFolderId"
-        @open="loadFolder"
-        @root="loadFolder(null)"
-        @created="loadFolder(currentFolderId)"
-        @deleted="loadFolder(currentFolderId)"
-      />
-      <section class="panel">
-        <UploadForm
-          :folder-id="currentFolderId"
-          @uploaded="loadFolder(currentFolderId)"
-          @unauthorized="user = null"
-        />
+      <section class="panel folder-panel">
+        <FolderBar
+          :breadcrumbs="breadcrumbs"
+          :folders="folders"
+          :current-folder-id="currentFolderId"
+          @open="loadFolder"
+          @root="loadFolder(null)"
+          @created="loadFolder(currentFolderId)"
+          @deleted="loadFolder(currentFolderId)"
+        >
+          <template #actions>
+            <UploadForm
+              :folder-id="currentFolderId"
+              @uploaded="loadFolder(currentFolderId)"
+              @unauthorized="user = null"
+            />
+          </template>
+        </FolderBar>
       </section>
       <section class="panel table-panel">
         <FileTable

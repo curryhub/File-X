@@ -617,9 +617,27 @@ td:last-child .btn:last-child {
 }
 
 /* Folders */
+.folder-panel {
+  margin-block-end: 1.25rem;
+}
+
 .folder-bar {
   display: grid;
   gap: 0.85rem;
+}
+
+.folder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .breadcrumbs {
@@ -647,14 +665,12 @@ td:last-child .btn:last-child {
 }
 
 .folder-create {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.85rem;
 }
 
-.folder-create .field-inline {
-  min-width: 220px;
+.folder-create p.error {
+  margin: 0;
 }
 
 .folder-list {
@@ -704,4 +720,61 @@ td:last-child .btn:last-child {
 .btn:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+
+/* Upload dialog */
+.dialog-small {
+  width: min(92vw, 380px);
+}
+
+.dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  text-align: center;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.dropzone.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dropzone-text {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.selected-file {
+  max-width: 100%;
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.upload-options {
+  display: grid;
+  gap: 0.85rem;
+  margin-block-start: 1rem;
+}
+
+.upload-options .error {
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
 }

@@ -43,3 +43,5 @@
 - 说明：本机 Chromium 仍缺 `libatk-1.0.so.0`，未做浏览器截图实测。
 
 - 2026-12-15 pnpm 12 兼容修复：`frontend/pnpm-workspace.yaml` 改为 `allowBuilds: {esbuild: true}`（解决 ERR_PNPM_IGNORED_BUILDS）；`frontend/.npmrc` 设置共享 store + `package-import-method=copy`（解决共享 store 跨用户硬链接 chmod EPERM）。文档命令统一为 `pnpm --dir frontend install --child-concurrency=4`。
+
+- 2026-12-15 前端交互调整：上传改为「上传文件」按钮 + 弹窗（支持选择文件/拖入、弹窗内进度条与过期设置）；新建文件夹改为「新建文件夹」按钮 + 小弹窗输入名称；两个入口放到文件夹栏右侧。`pnpm --dir frontend build`、UI 测试与 ui-copy-guard 通过。

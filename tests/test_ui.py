@@ -16,6 +16,9 @@ def test_static_assets(client):
     assert js.status_code == 200
     assert "X-CSRF-Token" in js.text
     assert "上传进度" in js.text
+    assert "上传文件" in js.text
+    assert "新建文件夹" in js.text
+    assert "拖入文件" in js.text
     css = re.search(r'href="(/static/assets/[^"]+\.css)"', html)
     assert css
     assert client.get(css.group(1)).status_code == 200

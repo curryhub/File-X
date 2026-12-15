@@ -9,11 +9,19 @@ const props = defineProps({
 });
 const emit = defineEmits(["open", "root", "created", "deleted"]);
 
+const dialogEl = ref(null);
 const newName = ref("");
+const dialogError = ref("");
 const error = ref("");
 
+function openCreate() {
+  newName.value = "";
+  dialogError.value = "";
+  dialogEl.value.showModal();
+}
+
 async function createFolder() {
-  error.value = "";
+  dialogError.value = "";
   const name = newName.value.trim();
   if (!name) return;
   const { res } = await api("/api/folders", {
@@ -21,40 +29,41 @@ async function createFolder() {
     json: { name, parent_id: props.currentFolderId },
   });
   if (res.status === 201) {
-    newName.value = "";
+    dialogEl.value.close();
     emit("created");
   } else if (res.status === 409) {
-    error.value = "文件夹已存在";
+    dialogError.value = "文件夹已存在";
   } else if (res.status === 422) {
-    error.value = "名称不合法";
+    dialogError.value = "名称不合法";
   } else {
-    error.value = "创建失败";
+    dialogError.value = "创建失败";
   }
 }
 
 async function deleteFolder(folder) {
   if (!confirm(`删除文件夹 ${folder.name} 及其中所有文件?`)) return;
+  error.value = "";
   const { res } = await api(`/api/folders/${folder.id}`, { method: "DELETE" });
   if (res.status === 204) emit("deleted");
+  else error.value = "删除失败";
 }
 </script>
 
 <template>
-  <section class="panel folder-bar">
-    <nav class="breadcrumbs" aria-label="路径">
-      <button type="button" class="link-btn" @click="$emit('root')">根目录</button>
-      <template v-for="crumb in breadcrumbs" :key="crumb.id">
-        <span class="crumb-sep">/</span>
-        <button type="button" class="link-btn" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
-      </template>
-    </nav>
-
-    <form class="folder-create" @submit.prevent="createFolder">
-      <label class="field-inline">新建文件夹
-        <input v-model="newName" maxlength="100" placeholder="名称">
-      </label>
-      <button type="submit" class="btn btn-primary">创建</button>
-    </form>
+  <div class="folder-bar">
+    <div class="folder-head">
+      <nav class="breadcrumbs" aria-label="路径">
+        <button type="button" class="link-btn" @click="$emit('root')">根目录</button>
+        <template v-for="crumb in breadcrumbs" :key="crumb.id">
+          <span class="crumb-sep">/</span>
+          <button type="button" class="link-btn" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
+        </template>
+      </nav>
+      <div class="folder-actions">
+        <button type="button" class="btn btn-primary" @click="openCreate">新建文件夹</button>
+        <slot name="actions" />
+      </div>
+    </div>
     <p class="error">{{ error }}</p>
 
     <ul v-if="folders.length" class="folder-list">
@@ -66,5 +75,17 @@ async function deleteFolder(folder) {
         <button type="button" class="btn btn-small btn-danger" @click="deleteFolder(folder)">删除</button>
       </li>
     </ul>
-  </section>
+
+    <dialog ref="dialogEl" class="dialog dialog-small">
+      <h2 class="dialog-title">新建文件夹</h2>
+      <form class="folder-create" @submit.prevent="createFolder">
+        <label class="field">名称<input v-model="newName" maxlength="100" required autofocus></label>
+        <p class="error">{{ dialogError }}</p>
+        <div class="button-row">
+          <button type="submit" class="btn btn-primary">创建</button>
+          <button type="button" class="btn" @click="dialogEl.close()">关闭</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
 </template>
