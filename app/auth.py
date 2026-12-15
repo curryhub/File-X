@@ -113,6 +113,7 @@ def _bump_login_failure(conn, username: str) -> int:
 
 def wipe_user_data(conn, user_id: str, username: str, settings) -> int:
     rows = conn.execute("SELECT stored_name FROM files WHERE user_id = ?", (user_id,)).fetchall()
+    conn.execute("DELETE FROM folders WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM files WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM login_failures WHERE username = ?", (username,))

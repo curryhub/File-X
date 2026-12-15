@@ -18,9 +18,17 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS folders (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    parent_id TEXT REFERENCES folders(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS files (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    folder_id TEXT REFERENCES folders(id) ON DELETE CASCADE,
     original_name TEXT NOT NULL,
     stored_name TEXT NOT NULL,
     size INTEGER NOT NULL,
@@ -44,6 +52,9 @@ CREATE TABLE IF NOT EXISTS login_failures (
     updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_folders_user ON folders(user_id);
+CREATE INDEX IF NOT EXISTS idx_folders_parent ON folders(parent_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_folders_unique ON folders(user_id, COALESCE(parent_id, ''), name);
 CREATE INDEX IF NOT EXISTS idx_files_user ON files(user_id);
 CREATE INDEX IF NOT EXISTS idx_files_expires ON files(expires_at);
 CREATE INDEX IF NOT EXISTS idx_shares_file ON shares(file_id);
@@ -66,6 +77,12 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(files)")}
+    if "folder_id" not in columns:
+        conn.execute(
+            "ALTER TABLE files ADD COLUMN folder_id TEXT REFERENCES folders(id) ON DELETE CASCADE"
+        )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_files_folder ON files(folder_id)")
     conn.commit()
     row = conn.execute("PRAGMA database_list").fetchone()
     if row is not None and row[2]:

@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from app.auth import get_current_user
 from app.db import get_db, utcnow
@@ -30,6 +31,7 @@ def _serialize_file(conn, row, now: int) -> dict:
         "content_type": row["content_type"],
         "created_at": row["created_at"],
         "expires_at": row["expires_at"],
+        "folder_id": row["folder_id"],
         "shares": [dict(s) for s in shares],
     }
 
@@ -47,15 +49,33 @@ def sanitize_filename(name: str) -> str:
     return name
 
 
+def _owned_folder_or_404(conn, folder_id: str, user_id: str):
+    row = conn.execute(
+        "SELECT id FROM folders WHERE id = ? AND user_id = ?", (folder_id, user_id)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return row
+
+
 @router.get("")
-def list_files(user=Depends(get_current_user), conn=Depends(get_db)):
+def list_files(folder_id: str | None = None, user=Depends(get_current_user), conn=Depends(get_db)):
     now = utcnow()
-    rows = conn.execute(
-        "SELECT id, original_name, size, content_type, created_at, expires_at FROM files"
-        " WHERE user_id = ? AND (expires_at IS NULL OR expires_at > ?)"
-        " ORDER BY created_at DESC, id DESC",
-        (user["id"], now),
-    ).fetchall()
+    if folder_id:
+        _owned_folder_or_404(conn, folder_id, user["id"])
+        rows = conn.execute(
+            "SELECT id, original_name, size, content_type, created_at, expires_at, folder_id FROM files"
+            " WHERE user_id = ? AND folder_id = ? AND (expires_at IS NULL OR expires_at > ?)"
+            " ORDER BY created_at DESC, id DESC",
+            (user["id"], folder_id, now),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id, original_name, size, content_type, created_at, expires_at, folder_id FROM files"
+            " WHERE user_id = ? AND folder_id IS NULL AND (expires_at IS NULL OR expires_at > ?)"
+            " ORDER BY created_at DESC, id DESC",
+            (user["id"], now),
+        ).fetchall()
     return [_serialize_file(conn, row, now) for row in rows]
 
 
@@ -64,12 +84,16 @@ async def upload_file(
     request: Request,
     file: UploadFile = File(...),
     expires_in_seconds: Annotated[int | None, Form()] = None,
+    folder_id: Annotated[str | None, Form()] = None,
     user=Depends(get_current_user),
     conn=Depends(get_db),
 ):
     settings = request.app.state.settings
     if expires_in_seconds is not None and expires_in_seconds < 0:
         raise HTTPException(status_code=422, detail="expires_in_seconds must be >= 0")
+    target_folder = folder_id or None
+    if target_folder:
+        _owned_folder_or_404(conn, target_folder, user["id"])
     ttl = expires_in_seconds if expires_in_seconds is not None else settings.default_expire_seconds
     now = utcnow()
     expires_at = now + ttl if ttl > 0 else None
@@ -103,9 +127,9 @@ async def upload_file(
     file_id = uuid.uuid4().hex
     try:
         conn.execute(
-            "INSERT INTO files(id, user_id, original_name, stored_name, size, content_type, created_at, expires_at)"
-            " VALUES (?,?,?,?,?,?,?,?)",
-            (file_id, user["id"], original_name, stored_name, total, file.content_type, now, expires_at),
+            "INSERT INTO files(id, user_id, folder_id, original_name, stored_name, size, content_type, created_at, expires_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?)",
+            (file_id, user["id"], target_folder, original_name, stored_name, total, file.content_type, now, expires_at),
         )
         conn.commit()
     except Exception:
@@ -116,10 +140,35 @@ async def upload_file(
             pass
         raise
     row = conn.execute(
-        "SELECT id, original_name, size, content_type, created_at, expires_at FROM files WHERE id = ?",
+        "SELECT id, original_name, size, content_type, created_at, expires_at, folder_id FROM files WHERE id = ?",
         (file_id,),
     ).fetchone()
     return _serialize_file(conn, row, now)
+
+
+class MoveRequest(BaseModel):
+    folder_id: str | None = None
+
+
+@router.patch("/{file_id}")
+def move_file(
+    file_id: str,
+    body: MoveRequest,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    row = _get_owned_file(conn, file_id, user["id"])
+    target = body.folder_id or None
+    if target:
+        _owned_folder_or_404(conn, target, user["id"])
+    conn.execute("UPDATE files SET folder_id = ? WHERE id = ?", (target, file_id))
+    conn.commit()
+    now = utcnow()
+    updated = conn.execute(
+        "SELECT id, original_name, size, content_type, created_at, expires_at, folder_id FROM files WHERE id = ?",
+        (file_id,),
+    ).fetchone()
+    return _serialize_file(conn, updated, now)
 
 
 def _get_owned_file(conn, file_id: str, user_id: str):

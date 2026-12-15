@@ -138,3 +138,23 @@ def test_custom_threshold(tmp_path):
         assert wrong_login(client).status_code == 401
         assert good_login(client).status_code == 200
         assert client.get("/api/files").json() == []
+
+
+def test_wipe_clears_folders(settings):
+    with TestClient(create_app(settings)) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
+        register(client)
+        folder = client.post("/api/folders", json={"name": "docs"}).json()
+        r = client.post(
+            "/api/files",
+            files={"file": ("a.txt", b"x", "text/plain")},
+            data={"folder_id": folder["id"]},
+        )
+        assert r.status_code == 201
+        client.post("/api/auth/logout")
+        for _ in range(5):
+            wrong_login(client)
+        assert good_login(client).status_code == 200
+        assert client.get("/api/folders").json() == []
+        assert list(settings.storage_dir.iterdir()) == []

@@ -45,10 +45,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     install_security(app)
 
-    from app import auth, files, shares
+    from app import auth, files, folders, shares
 
     app.include_router(auth.router)
     app.include_router(files.router)
+    app.include_router(folders.router)
     app.include_router(shares.router)
 
     static_dir = Path(__file__).parent / "static"
