@@ -8,7 +8,7 @@ pnpm --dir frontend build
 /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q
 ```
 
-2026-12-15 全量结果：135 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
+2026-12-15 全量结果：136 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
 
 ## 测试文件
 
