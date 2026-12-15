@@ -61,9 +61,22 @@ async function deleteFile(file) {
           <td>—</td>
           <td>{{ formatTime(folder.created_at) }}</td>
           <td>—</td>
-          <td>
-            <button type="button" class="btn btn-small" @click="$emit('open', folder.id)">打开</button>
-            <button type="button" class="btn btn-small btn-danger" @click="deleteFolder(folder)">删除</button>
+          <td class="action-cell">
+            <button type="button" class="btn btn-icon" aria-label="打开" title="打开" @click="$emit('open', folder.id)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                <path d="M10 17l5-5-5-5"/>
+                <path d="M15 12H3"/>
+              </svg>
+            </button>
+            <button type="button" class="btn btn-icon btn-icon-danger" aria-label="删除" title="删除" @click="deleteFolder(folder)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18"/>
+                <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+                <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
+                <path d="M10 11v6M14 11v6"/>
+              </svg>
+            </button>
           </td>
         </tr>
         <tr v-for="file in files" :key="file.id">
@@ -71,11 +84,37 @@ async function deleteFile(file) {
           <td>{{ formatSize(file.size) }}</td>
           <td>{{ formatTime(file.created_at) }}</td>
           <td>{{ formatExpiry(file.expires_at) }}</td>
-          <td>
-            <a class="btn btn-small" :href="`/api/files/${file.id}/download`">下载</a>
-            <button type="button" class="btn btn-small" @click="$emit('share', file)">分享</button>
-            <button type="button" class="btn btn-small" @click="$emit('move', file)">移动</button>
-            <button type="button" class="btn btn-small btn-danger" @click="deleteFile(file)">删除</button>
+          <td class="action-cell">
+            <a class="btn btn-icon" :href="`/api/files/${file.id}/download`" aria-label="下载" title="下载">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/>
+                <path d="M7 10l5 5 5-5"/>
+                <path d="M5 21h14"/>
+              </svg>
+            </a>
+            <button type="button" class="btn btn-icon" aria-label="分享" title="分享" @click="$emit('share', file)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3"/>
+                <circle cx="6" cy="12" r="3"/>
+                <circle cx="18" cy="19" r="3"/>
+                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>
+              </svg>
+            </button>
+            <button type="button" class="btn btn-icon" aria-label="移动" title="移动" @click="$emit('move', file)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <path d="M10 13h5"/>
+                <path d="M13 10l3 3-3 3"/>
+              </svg>
+            </button>
+            <button type="button" class="btn btn-icon btn-icon-danger" aria-label="删除" title="删除" @click="deleteFile(file)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18"/>
+                <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+                <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
+                <path d="M10 11v6M14 11v6"/>
+              </svg>
+            </button>
           </td>
         </tr>
       </tbody>
