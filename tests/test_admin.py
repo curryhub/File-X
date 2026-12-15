@@ -26,7 +26,7 @@ def test_first_user_is_admin_second_is_not(client):
     register(client, "bob")
     assert client.get("/api/auth/me").json() == {"username": "bob", "is_admin": False}
     assert client.get("/api/admin/users").status_code == 403
-    assert client.get("/api/admin/files").status_code == 403
+    assert client.delete("/api/admin/users/missing").status_code == 403
     client.post("/api/auth/logout")
     register(client, "carol")
     assert client.get("/api/auth/me").json() == {"username": "carol", "is_admin": False}
@@ -37,7 +37,7 @@ def test_admin_endpoints_require_admin_and_auth(settings):
         anon.get("/")
         anon.headers["X-CSRF-Token"] = anon.cookies["csrf_token"]
         assert anon.get("/api/admin/users").status_code == 401
-        assert anon.get("/api/admin/files").status_code == 401
+        assert anon.delete("/api/admin/users/missing").status_code == 401
     with TestClient(create_app(settings)) as client:
         client.get("/api/auth/csrf")
         client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
@@ -47,12 +47,12 @@ def test_admin_endpoints_require_admin_and_auth(settings):
 
 def test_admin_lists_users_with_counts(client):
     register(client, "alice")
-    upload(client, "root.txt")
+    upload(client, "root.txt", b"12345")
     folder = client.post("/api/folders", json={"name": "docs"}).json()
-    upload(client, "in-folder.txt")
+    upload(client, "in-folder.txt", b"12345678")
     client.post("/api/auth/logout")
     register(client, "bob")
-    upload(client, "bob.txt")
+    upload(client, "bob.txt", b"123")
     client.post("/api/auth/logout")
     register(client, "admin2")
 
@@ -64,65 +64,21 @@ def test_admin_lists_users_with_counts(client):
     assert by_name["alice"]["is_admin"] is True
     assert by_name["alice"]["file_count"] == 2
     assert by_name["alice"]["folder_count"] == 1
+    assert by_name["alice"]["storage_bytes"] == 13
     assert by_name["bob"]["is_admin"] is False
     assert by_name["bob"]["file_count"] == 1
+    assert by_name["bob"]["storage_bytes"] == 3
+    assert by_name["admin2"]["storage_bytes"] == 0
     assert folder["id"]
 
 
-def test_admin_lists_and_deletes_any_file(client, settings):
+def test_removed_admin_features_return_404(client):
     register(client, "alice")
-    alice_file = upload(client, "alice.txt", b"alice")
-    share = client.post(f"/api/files/{alice_file['id']}/shares", json={}).json()
-    client.post("/api/auth/logout")
-    register(client, "bob")
-    bob_file = upload(client, "bob.txt", b"bob")
-    client.post("/api/auth/logout")
-
-    assert client.post(
-        "/api/auth/login", json={"username": "alice", "password": "Abcdefgh12"}
-    ).status_code == 200
-    files = client.get("/api/admin/files").json()
-    assert {f["id"] for f in files} == {alice_file["id"], bob_file["id"]}
-    assert all("username" in f for f in files)
+    upload(client, "a.txt")
     users = client.get("/api/admin/users").json()
-    bob = next(u for u in users if u["username"] == "bob")
-    bob_only = client.get("/api/admin/files", params={"user_id": bob["id"]}).json()
-    assert [f["id"] for f in bob_only] == [bob_file["id"]]
-
-    r = client.delete(f"/api/admin/files/{bob_file['id']}")
-    assert r.status_code == 204
-    assert client.delete(f"/api/admin/files/{bob_file['id']}").status_code == 404
-    assert len(list(settings.storage_dir.iterdir())) == 1
-    assert client.get(f"/s/{share['token']}/download").status_code == 200
-
-
-def test_admin_promote_and_demote(client):
-    register(client, "alice")
-    client.post("/api/auth/logout")
-    register(client, "bob")
-    bob_id = client.get("/api/auth/me").json()
-    # find bob id via admin list as alice
-    client.post("/api/auth/logout")
-    client.post("/api/auth/login", json={"username": "alice", "password": "Abcdefgh12"})
-    users = client.get("/api/admin/users").json()
-    bob = next(u for u in users if u["username"] == "bob")
-    assert bob_id["is_admin"] is False
-
-    r = client.patch(f"/api/admin/users/{bob['id']}", json={"is_admin": True})
-    assert r.status_code == 200
-    assert r.json()["is_admin"] is True
-    self_demote = client.patch(
-        f"/api/admin/users/{next(u for u in users if u['username'] == 'alice')['id']}",
-        json={"is_admin": False},
-    )
-    assert self_demote.status_code == 400
-    assert client.patch("/api/admin/users/missing", json={"is_admin": True}).status_code == 404
-
-    client.post("/api/auth/logout")
-    client.post("/api/auth/login", json={"username": "bob", "password": "Abcdefgh12"})
-    assert client.get("/api/admin/users").status_code == 200
-    assert client.get("/api/auth/me").json()["is_admin"] is True
-    assert client.patch(f"/api/admin/users/{bob['id']}", json={"is_admin": False}).status_code == 400
+    assert client.get("/api/admin/files").status_code == 404
+    assert client.patch(f"/api/admin/users/{users[0]['id']}", json={"is_admin": False}).status_code in (404, 405)
+    assert client.delete("/api/admin/files/missing").status_code == 404
 
 
 def test_admin_deletes_user_and_all_data(client, settings):
@@ -152,7 +108,6 @@ def test_admin_deletes_user_and_all_data(client, settings):
     assert [u["username"] for u in client.get("/api/admin/users").json()] == ["alice"]
     assert list(settings.storage_dir.iterdir()) == []
     assert client.get(f"/s/{share['token']}/download").status_code == 410
-    assert client.get("/api/admin/files").json() == []
 
     with TestClient(create_app(settings), cookies={"session": bob_session}) as c:
         assert c.get("/api/auth/me").status_code == 401
