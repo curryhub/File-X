@@ -1,18 +1,11 @@
 # 构建与运行事实（File X）
 
-## 工具链
+## 后端
 
-- Python 3.13.5
-- 虚拟环境：`/opt/kdev/agents/wenhu.shan/venvs/file-x`（uv 0.12.12 创建）
-- 无前端构建链；`app/static/` 直接由 FastAPI 托管
-
-## 依赖
-
-运行时：`fastapi==0.168.0`、`uvicorn==0.56.0`、`python-multipart==0.0.34`
-开发：`pytest==9.2.0`、`httpx==0.29.0`
-传递依赖：`starlette==1.10.0`、`pydantic==2.14.4`
-
-## 安装
+- Python 3.13.5，虚拟环境 `/opt/kdev/agents/wenhu.shan/venvs/file-x`（uv 0.12.12 创建）
+- 运行时依赖：`fastapi==0.168.0`、`uvicorn==0.57.0`、`python-multipart==0.0.34`
+- 开发依赖：`pytest==9.2.0`、`httpx==0.29.0`
+- 安装：
 
 ```bash
 uv venv --python python3.13 /opt/kdev/agents/wenhu.shan/venvs/file-x
@@ -20,18 +13,31 @@ uv pip install --python /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python \
   fastapi uvicorn python-multipart pytest httpx
 ```
 
+## 前端
+
+- Node v22.23.2，pnpm 12.4.2，共享 store `/opt/kdev/cache/pnpm`
+- `vue@3.5.47`、`vite@7.3.8`、`@vitejs/plugin-vue@6.1.1`
+- 源码在 `frontend/`，`pnpm-lock.yaml` 入库；`node_modules/` 与构建产物 `app/static/dist/` 不入库
+- 安装与构建：
+
+```bash
+pnpm --dir frontend --store-dir /opt/kdev/cache/pnpm install --child-concurrency=4
+pnpm --dir frontend build
+```
+
+- Vite 配置：`base: "/static/"`，`outDir: "../app/static/dist"`，`emptyOutDir: true`
+- 产物：`app/static/dist/index.html`、`assets/*`、`logo.svg`、`favicon.svg`；FastAPI `GET /` 返回 `dist/index.html`（未构建返回 503），`/static` 挂载 `dist/`
+
 ## 运行
 
 ```bash
 /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m app.main
 ```
 
-默认监听 `127.0.0.1:8000`，可通过 `HOST` / `PORT` 覆盖（见 `config-spec.md`）。
-
 ## 数据布局
 
-- `$DATA_DIR/file-x.db`：SQLite 元数据（WAL）
-- `$STORAGE_DIR`：上传文件内容（随机 UUID 文件名），默认 `$DATA_DIR/files`
+- `$DATA_DIR/file-x.db`：SQLite 元数据（WAL，0600）
+- `$STORAGE_DIR`：上传文件内容（随机 UUID 文件名，目录 0700、文件 0600），默认 `$DATA_DIR/files`
 
 ## 清理命令
 

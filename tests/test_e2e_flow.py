@@ -63,3 +63,70 @@ def test_expiry_cleanup_e2e(client, settings):
     assert result["files"] == 1
     assert list(settings.storage_dir.iterdir()) == []
     assert client.get(f"/api/files/{f['id']}/download").status_code == 404
+
+
+def test_folder_flow_e2e(client):
+    r = client.post("/api/auth/register", json={"username": "foldere2e", "password": "Abcdefgh12"})
+    assert r.status_code == 201
+    folder = client.post("/api/folders", json={"name": "docs"}).json()
+    sub = client.post("/api/folders", json={"name": "2026", "parent_id": folder["id"]}).json()
+
+    f = client.post(
+        "/api/files",
+        files={"file": ("in-sub.txt", b"folder content", "text/plain")},
+        data={"folder_id": sub["id"]},
+    )
+    assert f.status_code == 201
+    file_id = f.json()["id"]
+    assert client.get("/api/files").json() == []
+    folder_detail = client.get(f"/api/folders/{folder['id']}").json()
+    assert [c["id"] for c in folder_detail["folders"]] == [sub["id"]]
+    assert [x["id"] for x in client.get("/api/files", params={"folder_id": sub["id"]}).json()] == [file_id]
+
+    moved = client.patch(f"/api/files/{file_id}", json={"folder_id": folder["id"]})
+    assert moved.status_code == 200
+    share = client.post(f"/api/files/{file_id}/shares", json={}).json()
+    client.post("/api/auth/logout")
+    assert client.get(f"/s/{share['token']}/download").content == b"folder content"
+
+    client.post("/api/auth/login", json={"username": "foldere2e", "password": "Abcdefgh12"})
+    assert client.delete(f"/api/folders/{folder['id']}").status_code == 204
+    assert client.get("/api/files").json() == []
+    assert client.get(f"/s/{share['token']}/download").status_code == 410
+
+
+def test_login_wipe_e2e(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.config import load_settings
+    from app.main import create_app
+
+    settings = load_settings(
+        {
+            "DATA_DIR": str(tmp_path / "d"),
+            "STORAGE_DIR": str(tmp_path / "f"),
+            "MAX_LOGIN_FAILURES": "3",
+        }
+    )
+    with TestClient(create_app(settings)) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
+        assert client.post(
+            "/api/auth/register", json={"username": "wipe", "password": "Abcdefgh12"}
+        ).status_code == 201
+        folder = client.post("/api/folders", json={"name": "docs"}).json()
+        assert client.post(
+            "/api/files",
+            files={"file": ("a.txt", b"data", "text/plain")},
+            data={"folder_id": folder["id"]},
+        ).status_code == 201
+        client.post("/api/auth/logout")
+        for _ in range(3):
+            r = client.post("/api/auth/login", json={"username": "wipe", "password": "Wrongpass99"})
+            assert r.status_code == 401
+        assert client.post(
+            "/api/auth/login", json={"username": "wipe", "password": "Abcdefgh12"}
+        ).status_code == 200
+        assert client.get("/api/files").json() == []
+        assert client.get("/api/folders").json() == []
+        assert list(settings.storage_dir.iterdir()) == []

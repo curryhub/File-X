@@ -12,7 +12,10 @@ def test_static_assets(client):
     html = client.get("/").text
     m = re.search(r'src="(/static/assets/[^"]+\.js)"', html)
     assert m, html
-    assert client.get(m.group(1)).status_code == 200
+    js = client.get(m.group(1))
+    assert js.status_code == 200
+    assert "X-CSRF-Token" in js.text
+    assert "上传进度" in js.text
     css = re.search(r'href="(/static/assets/[^"]+\.css)"', html)
     assert css
     assert client.get(css.group(1)).status_code == 200

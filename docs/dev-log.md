@@ -30,3 +30,13 @@
 - 更正上条：已按用户要求全面更名——仓库目录 `file-ops` → `file-x`、虚拟环境 → `/opt/kdev/agents/wenhu.shan/venvs/file-x`、SQLite 文件 `fileops.db` → `file-x.db`（现有 `data/fileops.db` 已迁移为 `data/file-x.db`）、设计/计划文档文件名中的 `file-ops` → `file-x`。上条中“保持不变”的说法作废。
 - 2026-12-15 页面美化：卡片式布局、靛蓝主色设计 tokens、自动深/浅色（prefers-color-scheme）、粘性顶栏与表头、响应式表格（容器查询窄屏堆叠）、原生 dialog 遮罩与阴影、空状态“暂无文件”。仅改 `app/static/{style.css,index.html,app.js}`，接口与 DOM id 不变；57 项测试与 ui-copy-guard 通过。说明：本机 Chromium 缺 `libatk-1.0.so.0` 等系统库，无法启动真实浏览器截图验证，视觉结论未经真机屏幕实测。
 - 2026-12-15 前端调整：上传改为 XHR 并显示进度条与百分比；文件自定义过期与分享链接有效期输入单位由秒改为分钟（提交时换算为秒，接口不变）；同时修复 `.auth` 的 `display:grid` 覆盖 `hidden` 属性导致登录区块始终可见的问题（补充 `[hidden]` 规则）。58 项测试与 ui-copy-guard 通过，仍未做浏览器实测。
+
+## 2026-12-15（Vue 重构 + 安全 + 清空策略 + 文件夹）
+
+- 设计：`docs/superpowers/specs/2026-12-15-vue-security-folders-design.md`；计划：`docs/superpowers/plans/2026-12-15-vue-security-folders-plan.md`。
+- 安全：CSRF 双提交（`X-CSRF-Token` + `csrf_token` Cookie，写 `/api/*` 缺失/错误 403）；安全响应头（CSP/nosniff/X-Frame-Options/Referrer-Policy/Permissions-Policy）；登录会话轮换；`COOKIE_SECURE`；密码 10–128 位且含字母和数字（仅注册校验）；文件名去控制字符、限长 200、保留扩展名；目录 0700/DB 与文件 0600。
+- 登录失败清空：`login_failures` 表 + `MAX_LOGIN_FAILURES`（默认 5，0 禁用）；达到阈值清空该账号文件、文件夹、分享、会话和磁盘文件，账号保留、计数清零、成功登录重置；日志仅记录 `login wipe user=<name> files=<n>`。
+- 文件夹：`folders` 表 + `files.folder_id`（旧库自动 `ALTER TABLE` 迁移），多级、同层重名 409、深度上限 20、递归删除清理磁盘与分享，上传/列表/移动接口按文件夹作用域，跨用户 404。
+- 前端：Vue 3 + Vite（`frontend/`，产物 `app/static/dist` 不入库），新 logo `logo.svg`/`favicon.svg`；AuthView/AppHeader/FolderBar/UploadForm/FileTable/ShareDialog/MoveDialog；XHR 上传进度、分钟单位、响应式与深浅色样式迁移。
+- 验证：85 passed（先 `pnpm --dir frontend build`）；ui-copy-guard 通过；curl 冒烟覆盖 CSRF/文件夹/上传/分享/清空策略。
+- 说明：本机 Chromium 仍缺 `libatk-1.0.so.0`，未做浏览器截图实测。

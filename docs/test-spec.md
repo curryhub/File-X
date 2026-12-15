@@ -3,41 +3,45 @@
 ## 命令
 
 ```bash
+pnpm --dir frontend --store-dir /opt/kdev/cache/pnpm install --child-concurrency=4   # 首次
+pnpm --dir frontend build
 /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q
 ```
 
-2026-12-14 全量结果：57 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。
+2026-12-15 全量结果：85 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
 
 ## 测试文件
 
 | 文件 | 覆盖 |
 |---|---|
-| `tests/test_config.py` | 默认值、目录创建、6 类非法配置启动失败 |
-| `tests/test_db.py` | 四张表、外键级联、WAL |
+| `tests/test_config.py` | 默认值、目录创建、非法配置启动失败 |
+| `tests/test_db.py` | 表结构、外键级联、WAL |
 | `tests/test_auth.py` | 注册/登录/登出/me、重复用户名、错误密码、非法用户名/密码、过期会话 |
-| `tests/test_files.py` | 上传/列表/下载/删除、用户隔离、过期过滤、默认与覆盖过期、同名文件、特殊文件名、超限上传、磁盘与 DB 清理 |
-| `tests/test_shares.py` | 分享创建/公开页/下载、次数上限、链接过期、取消、文件过期/删除、未知 token、非所有者、参数校验、并发下载计数、HTML 转义 |
-| `tests/test_cleanup.py` | 过期文件清理、过期分享清理、边界 `expires_at == now`、幂等、磁盘缺失、CLI 子进程 |
-| `tests/test_ui.py` | `/`、`/static/app.js`、`/healthz` |
-| `tests/test_e2e_flow.py` | 注册→上传→分享→匿名下载→次数用尽→删除→分享失效；过期文件清理全流程 |
+| `tests/test_security.py` | CSRF 缺失/错误 403、安全响应头、Secure Cookie、登录会话轮换、密码策略、文件名清洗、存储权限 |
+| `tests/test_login_wipe.py` | 输错 N 次清空该账号文件/文件夹/分享/会话、账号保留、计数重置、N=0 禁用、未知用户隔离 |
+| `tests/test_files.py` | 上传/列表/下载/删除、用户隔离、过期、同名文件、特殊文件名、超限上传、DB 失败清理 |
+| `tests/test_shares.py` | 分享创建/公开页/下载、次数上限、链接过期、取消、文件过期、并发计数、HTML 转义 |
+| `tests/test_folders.py` | 多级文件夹创建/列表/面包屑、重名/非法名/深度上限、跨用户隔离、上传/移动、递归删除、旧库迁移 |
+| `tests/test_cleanup.py` | 过期文件/分享清理、边界、幂等、磁盘缺失、临时文件清扫、日志、CLI 子进程 |
+| `tests/test_ui.py` | 构建产物 `/`、静态资源、logo/favicon、`/healthz` |
+| `tests/test_e2e_flow.py` | 注册→上传→分享→下载→删除→失效；文件夹全流程；登录失败清空数据；过期清理 |
 
-## 真机验收配方
+## 真机验收配方（含 CSRF）
 
 ```bash
 cd /home/wenhu.shan/workspace/file-x
-D=$(mktemp -d)
-PORT=18080
+D=$(mktemp -d); PORT=18080
 DATA_DIR="$D" PORT=$PORT /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m app.main &
 SPID=$!
 # 等 /healthz 就绪后：
-C="$D/cookies"
-curl -s -c "$C" -H 'Content-Type: application/json' \
-  -d '{"username":"smoke","password":"password123"}' http://127.0.0.1:$PORT/api/auth/register
+B="http://127.0.0.1:$PORT"; C="$D/c.jar"
+curl -s -c "$C" "$B/" -o /dev/null
+TOK=$(awk '$6=="csrf_token"{print $7}' "$C")
+curl -s -b "$C" -H "X-CSRF-Token: $TOK" -H 'Content-Type: application/json' \
+  -d '{"username":"smoke","password":"Abcdefgh12"}' "$B/api/auth/register"
 echo hello > "$D/up.txt"
-curl -s -b "$C" -F "file=@$D/up.txt" http://127.0.0.1:$PORT/api/files
-curl -s -b "$C" http://127.0.0.1:$PORT/api/files
-kill $SPID
-rm -rf "$D"
+curl -s -b "$C" -H "X-CSRF-Token: $TOK" -F "file=@$D/up.txt" "$B/api/files"
+kill $SPID; rm -rf "$D"
 ```
 
-已验证（2026-12-14）：`/healthz` 200、注册 201、上传 201、`/` 200、`/static/app.js` 200。
+已验证（2026-12-15）：`/` 返回 Vite 构建页且含 logo/favicon 200，CSRF 缺失 403、注册 201、创建文件夹 201、上传到文件夹 201、根列表为空/文件夹列表 1 项、分享匿名下载 200、输错 3 次（`MAX_LOGIN_FAILURES=3`）清空后登录 200 且文件夹为空、存储目录为空。
