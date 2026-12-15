@@ -1,12 +1,14 @@
 import os
 import tempfile
 import uuid
+import zipfile
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from app.auth import get_current_user
 from app.db import get_db, utcnow
@@ -203,3 +205,114 @@ def delete_file(file_id: str, request: Request, user=Depends(get_current_user), 
     except FileNotFoundError:
         pass
     return Response(status_code=204)
+
+
+class BatchRequest(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=1000)
+
+
+class BatchMoveRequest(BatchRequest):
+    folder_id: str | None = None
+
+
+def _owned_file_rows(conn, ids: list[str], user_id: str):
+    placeholders = ",".join("?" for _ in ids)
+    return conn.execute(
+        f"SELECT * FROM files WHERE user_id = ? AND id IN ({placeholders})",
+        (user_id, *ids),
+    ).fetchall()
+
+
+@router.post("/batch/delete")
+def batch_delete(
+    body: BatchRequest,
+    request: Request,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    rows = _owned_file_rows(conn, body.ids, user["id"])
+    if rows:
+        conn.executemany("DELETE FROM files WHERE id = ?", [(r["id"],) for r in rows])
+        conn.commit()
+        storage_dir = request.app.state.settings.storage_dir
+        for row in rows:
+            try:
+                os.unlink(storage_dir / row["stored_name"])
+            except FileNotFoundError:
+                pass
+    return {"deleted": len(rows)}
+
+
+@router.post("/batch/move")
+def batch_move(
+    body: BatchMoveRequest,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    target = body.folder_id or None
+    if target:
+        _owned_folder_or_404(conn, target, user["id"])
+    rows = _owned_file_rows(conn, body.ids, user["id"])
+    if rows:
+        conn.executemany(
+            "UPDATE files SET folder_id = ? WHERE id = ?",
+            [(target, row["id"]) for row in rows],
+        )
+        conn.commit()
+    return {"moved": len(rows)}
+
+
+@router.post("/batch/download")
+def batch_download(
+    body: BatchRequest,
+    request: Request,
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    now = utcnow()
+    rows = _owned_file_rows(conn, body.ids, user["id"])
+    storage_dir = request.app.state.settings.storage_dir
+    entries = []
+    for row in rows:
+        if row["expires_at"] is not None and row["expires_at"] <= now:
+            continue
+        path = storage_dir / row["stored_name"]
+        if not path.is_file():
+            continue
+        entries.append((row["original_name"], path))
+    if not entries:
+        raise HTTPException(status_code=404, detail="not found")
+
+    tmp = tempfile.NamedTemporaryFile(prefix=".tmp-batch-", suffix=".zip", dir=storage_dir, delete=False)
+    tmp_path = tmp.name
+    tmp.close()
+    used: set[str] = set()
+    try:
+        with zipfile.ZipFile(tmp_path, "w", zipfile.ZIP_STORED) as zf:
+            for name, path in entries:
+                arcname = name
+                if arcname in used:
+                    stem, dot, ext = name.rpartition(".")
+                    if not dot:
+                        stem, ext = name, ""
+                    index = 1
+                    while True:
+                        candidate = f"{stem} ({index})" + (f".{ext}" if dot else "")
+                        if candidate not in used:
+                            arcname = candidate
+                            break
+                        index += 1
+                used.add(arcname)
+                zf.write(path, arcname=arcname)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except FileNotFoundError:
+            pass
+        raise
+    return FileResponse(
+        tmp_path,
+        media_type="application/zip",
+        filename="files.zip",
+        background=BackgroundTask(os.unlink, tmp_path),
+    )

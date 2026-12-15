@@ -71,3 +71,28 @@ export async function uploadFile(file, { expiresInSeconds, folderId, onProgress 
     xhr.send(fd);
   });
 }
+
+
+export async function downloadBatch(ids) {
+  await ensureCsrf();
+  const res = await fetch("/api/files/batch/download", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": getCookie("csrf_token"),
+    },
+    body: JSON.stringify({ ids }),
+  });
+  if (!res.ok) return res.status;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "files.zip";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return res.status;
+}

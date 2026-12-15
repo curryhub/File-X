@@ -8,7 +8,7 @@ pnpm --dir frontend build
 /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q
 ```
 
-2026-12-15 全量结果：108 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
+2026-12-15 全量结果：115 passed（1 条 StarletteDeprecationWarning，来自 TestClient/httpx 组合，不影响结果）。`frontend build` 是 UI 测试的前置条件（`GET /` 依赖 `app/static/dist/index.html`）。
 
 ## 测试文件
 
@@ -25,6 +25,7 @@ pnpm --dir frontend build
 | `tests/test_folders.py` | 多级文件夹创建/列表/面包屑、重名/非法名/深度上限、跨用户隔离、上传/移动、递归删除、旧库迁移 |
 | `tests/test_cleanup.py` | 过期文件/分享清理、边界、幂等、磁盘缺失、临时文件清扫、超过 30 天的 login_failures 清理、日志、CLI 子进程 |
 | `tests/test_ui.py` | 构建产物 `/`、静态资源、logo/favicon、`/healthz` |
+| `tests/test_batch.py` | 批量删除/移动/下载 zip（归属隔离、过期/缺失跳过、重名去重、空选择 422） |
 | `tests/test_e2e_flow.py` | 注册→上传→分享→下载→删除→失效；文件夹全流程；登录失败清空数据；过期清理 |
 
 ## 真机验收配方（含 CSRF）

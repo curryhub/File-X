@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from "vue";
-import { api } from "./api";
+import { api, downloadBatch } from "./api";
 import AuthView from "./components/AuthView.vue";
 import AppHeader from "./components/AppHeader.vue";
 import FolderBar from "./components/FolderBar.vue";
@@ -16,7 +16,8 @@ const breadcrumbs = ref([]);
 const folders = ref([]);
 const files = ref([]);
 const shareFile = ref(null);
-const moveFile = ref(null);
+const moveFiles = ref([]);
+const selectedIds = ref([]);
 const settingsOpen = ref(false);
 
 async function loadFolder(id = currentFolderId.value) {
@@ -35,6 +36,7 @@ async function loadFolder(id = currentFolderId.value) {
     breadcrumbs.value = data.breadcrumbs;
     folders.value = data.folders;
     files.value = data.files;
+    selectedIds.value = [];
   } else {
     const [foldersRes, filesRes] = await Promise.all([api("/api/folders"), api("/api/files")]);
     if (foldersRes.res.status === 401) {
@@ -45,6 +47,7 @@ async function loadFolder(id = currentFolderId.value) {
     breadcrumbs.value = [];
     folders.value = foldersRes.data || [];
     files.value = filesRes.data || [];
+    selectedIds.value = [];
   }
 }
 
@@ -62,7 +65,28 @@ async function logout() {
   await api("/api/auth/logout", { method: "POST" });
   user.value = null;
   shareFile.value = null;
-  moveFile.value = null;
+  moveFiles.value = [];
+  selectedIds.value = [];
+}
+
+async function downloadSelected() {
+  const status = await downloadBatch(selectedIds.value);
+  if (status === 401) user.value = null;
+}
+
+function moveSelected() {
+  moveFiles.value = files.value.filter((f) => selectedIds.value.includes(f.id));
+}
+
+async function deleteSelected() {
+  if (!selectedIds.value.length) return;
+  if (!confirm(`删除选中的 ${selectedIds.value.length} 个文件?`)) return;
+  const { res } = await api("/api/files/batch/delete", {
+    method: "POST",
+    json: { ids: selectedIds.value },
+  });
+  if (res.status === 200) await loadFolder(currentFolderId.value);
+  else if (res.status === 401) user.value = null;
 }
 
 async function reloadAfterShare() {
@@ -103,12 +127,20 @@ onMounted(refresh);
         </FolderBar>
       </section>
       <section class="panel table-panel">
+        <div v-if="selectedIds.length" class="batch-bar">
+          <span class="batch-count">已选 {{ selectedIds.length }} 项</span>
+          <button type="button" class="btn btn-small" @click="downloadSelected">下载</button>
+          <button type="button" class="btn btn-small" @click="moveSelected">移动</button>
+          <button type="button" class="btn btn-small btn-danger" @click="deleteSelected">删除</button>
+          <button type="button" class="btn btn-small" @click="selectedIds = []">取消选择</button>
+        </div>
         <FileTable
+          v-model:selected-ids="selectedIds"
           :folders="folders"
           :files="files"
           @open="loadFolder"
           @share="shareFile = $event"
-          @move="moveFile = $event"
+          @move="moveFiles = [$event]"
           @deleted="loadFolder(currentFolderId)"
           @unauthorized="user = null"
         />
@@ -121,11 +153,11 @@ onMounted(refresh);
         @updated="reloadAfterShare"
       />
       <MoveDialog
-        v-if="moveFile"
-        :key="moveFile.id"
-        :file="moveFile"
-        @close="moveFile = null"
-        @moved="loadFolder(currentFolderId)"
+        v-if="moveFiles.length"
+        :key="moveFiles.map((f) => f.id).join(',')"
+        :files="moveFiles"
+        @close="moveFiles = []"
+        @moved="moveFiles = []; loadFolder(currentFolderId)"
       />
       <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
     </section>

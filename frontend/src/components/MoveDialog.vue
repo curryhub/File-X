@@ -2,12 +2,12 @@
 import { onMounted, ref } from "vue";
 import { api } from "../api";
 
-const props = defineProps({ file: { type: Object, required: true } });
+const props = defineProps({ files: { type: Array, required: true } });
 const emit = defineEmits(["close", "moved"]);
 
 const dialogEl = ref(null);
 const folders = ref([]);
-const target = ref(props.file.folder_id || "");
+const target = ref(props.files.length === 1 ? props.files[0].folder_id || "" : "");
 const error = ref("");
 
 async function loadTree(parentId = null, depth = 0) {
@@ -25,11 +25,11 @@ onMounted(async () => {
   dialogEl.value.showModal();
 });
 
-async function moveFile() {
+async function moveFiles() {
   error.value = "";
-  const { res } = await api(`/api/files/${props.file.id}`, {
-    method: "PATCH",
-    json: { folder_id: target.value || null },
+  const { res } = await api("/api/files/batch/move", {
+    method: "POST",
+    json: { ids: props.files.map((f) => f.id), folder_id: target.value || null },
   });
   if (res.status === 200) {
     emit("moved");
@@ -43,7 +43,7 @@ async function moveFile() {
 <template>
   <dialog ref="dialogEl" class="dialog" @close="$emit('close')">
     <h2 class="dialog-title">移动</h2>
-    <form class="move-form" @submit.prevent="moveFile">
+    <form class="move-form" @submit.prevent="moveFiles">
       <label class="field">目标文件夹
         <select v-model="target">
           <option value="">根目录</option>

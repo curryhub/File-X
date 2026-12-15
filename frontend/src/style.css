@@ -427,6 +427,77 @@ th {
   white-space: nowrap;
 }
 
+.check-cell {
+  width: 42px;
+  padding-inline-end: 0;
+}
+
+.check-cell input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-trigger:hover,
+.sort-trigger.active {
+  color: var(--text);
+}
+
+.sort-icon {
+  display: inline-flex;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+th:hover .sort-icon,
+.sort-trigger:focus-visible .sort-icon {
+  opacity: 1;
+}
+
+.sort-icon svg {
+  display: block;
+}
+
+.sort-icon .up,
+.sort-icon .down {
+  fill: var(--text-muted);
+  opacity: 0.5;
+}
+
+.sort-icon.asc .up,
+.sort-icon.desc .down {
+  fill: var(--accent);
+  opacity: 1;
+}
+
+.batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.65rem 0.75rem;
+}
+
+.batch-count {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-inline-end: 0.25rem;
+}
+
 td {
   padding: 0.8rem 1rem;
   vertical-align: middle;
@@ -508,26 +579,37 @@ td:last-child {
   }
 
   td::before {
-    content: "文件名";
     color: var(--text-muted);
     font-size: 0.85rem;
     text-align: start;
   }
 
   td:nth-child(2)::before {
-    content: "大小";
+    content: "文件名";
   }
 
   td:nth-child(3)::before {
-    content: "上传时间";
+    content: "大小";
   }
 
   td:nth-child(4)::before {
-    content: "过期时间";
+    content: "上传时间";
   }
 
   td:nth-child(5)::before {
+    content: "过期时间";
+  }
+
+  td:nth-child(6)::before {
     content: "操作";
+  }
+
+  .check-cell {
+    width: auto;
+  }
+
+  .check-cell::before {
+    content: none;
   }
 
   td:last-child {

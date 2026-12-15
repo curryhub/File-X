@@ -1,11 +1,89 @@
 <script setup>
+import { computed, ref } from "vue";
 import { api } from "../api";
 
 const props = defineProps({
   folders: { type: Array, required: true },
   files: { type: Array, required: true },
+  selectedIds: { type: Array, default: () => [] },
 });
-const emit = defineEmits(["open", "share", "move", "deleted", "unauthorized"]);
+const emit = defineEmits(["update:selectedIds", "open", "share", "move", "deleted", "unauthorized"]);
+
+const sortKey = ref(null);
+const sortDir = ref("asc");
+
+const columns = [
+  { key: "name", label: "文件名" },
+  { key: "size", label: "大小" },
+  { key: "created_at", label: "上传时间" },
+  { key: "expires_at", label: "过期时间" },
+];
+
+const rows = computed(() => {
+  const folderRows = props.folders.map((folder) => ({
+    type: "folder",
+    id: folder.id,
+    name: folder.name,
+    size: null,
+    created_at: folder.created_at,
+    expires_at: null,
+    data: folder,
+  }));
+  const fileRows = props.files.map((file) => ({
+    type: "file",
+    id: file.id,
+    name: file.original_name,
+    size: file.size,
+    created_at: file.created_at,
+    expires_at: file.expires_at,
+    data: file,
+  }));
+  const list = [...folderRows, ...fileRows];
+  if (!sortKey.value) return list;
+  const key = sortKey.value;
+  const dir = sortDir.value === "asc" ? 1 : -1;
+  return [...list].sort((a, b) => {
+    const va = key === "name" ? a.name : a[key];
+    const vb = key === "name" ? b.name : b[key];
+    const aNull = va === null || va === undefined;
+    const bNull = vb === null || vb === undefined;
+    if (aNull && bNull) return 0;
+    if (aNull) return 1;
+    if (bNull) return -1;
+    if (va === vb) return 0;
+    const cmp = typeof va === "string" ? va.localeCompare(vb) : va < vb ? -1 : 1;
+    return cmp * dir;
+  });
+});
+
+const selectedSet = computed(() => new Set(props.selectedIds));
+const allIds = computed(() => props.files.map((file) => file.id));
+const allSelected = computed(
+  () => allIds.value.length > 0 && allIds.value.every((id) => selectedSet.value.has(id))
+);
+const someSelected = computed(
+  () => props.selectedIds.length > 0 && !allSelected.value
+);
+
+function toggleSort(key) {
+  if (sortKey.value === key) {
+    sortDir.value = sortDir.value === "asc" ? "desc" : "asc";
+  } else {
+    sortKey.value = key;
+    sortDir.value = "asc";
+  }
+}
+
+function toggleAll(event) {
+  emit("update:selectedIds", event.target.checked ? [...allIds.value] : []);
+}
+
+function toggleOne(id, checked) {
+  const next = new Set(props.selectedIds);
+  if (checked) next.add(id);
+  else next.delete(id);
+  emit("update:selectedIds", [...next]);
+}
 
 function formatSize(n) {
   if (n < 1024) return `${n} B`;
@@ -43,78 +121,116 @@ async function deleteFile(file) {
   <div class="table-wrapper" tabindex="0" role="region" aria-label="文件列表">
     <table>
       <thead>
-        <tr><th>文件名</th><th>大小</th><th>上传时间</th><th>过期时间</th><th>操作</th></tr>
+        <tr>
+          <th class="check-cell">
+            <input
+              type="checkbox"
+              :checked="allSelected"
+              :indeterminate.prop="someSelected"
+              aria-label="全选"
+              @change="toggleAll"
+            >
+          </th>
+          <th v-for="col in columns" :key="col.key">
+            <button
+              type="button"
+              class="sort-trigger"
+              :class="{ active: sortKey === col.key }"
+              @click="toggleSort(col.key)"
+            >
+              {{ col.label }}
+              <span class="sort-icon" :class="sortKey === col.key ? sortDir : ''" aria-hidden="true">
+                <svg viewBox="0 0 10 14" width="8" height="12">
+                  <path class="up" d="M5 1l3.5 4H1.5z"/>
+                  <path class="down" d="M5 13L1.5 9h7z"/>
+                </svg>
+              </span>
+            </button>
+          </th>
+          <th>操作</th>
+        </tr>
       </thead>
       <tbody>
-        <tr v-if="!folders.length && !files.length">
-          <td colspan="5" class="empty-cell">暂无文件</td>
+        <tr v-if="!rows.length">
+          <td colspan="6" class="empty-cell">暂无文件</td>
         </tr>
-        <tr v-for="folder in folders" :key="folder.id">
+        <tr v-for="row in rows" :key="`${row.type}:${row.id}`">
+          <td class="check-cell">
+            <input
+              v-if="row.type === 'file'"
+              type="checkbox"
+              :checked="selectedSet.has(row.id)"
+              :aria-label="`选择 ${row.name}`"
+              @change="toggleOne(row.id, $event.target.checked)"
+            >
+          </td>
           <td>
-            <button type="button" class="folder-link" @click="$emit('open', folder.id)">
+            <button
+              v-if="row.type === 'folder'"
+              type="button"
+              class="folder-link"
+              @click="$emit('open', row.id)"
+            >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
               </svg>
-              {{ folder.name }}
+              {{ row.name }}
             </button>
+            <span v-else>{{ row.name }}</span>
           </td>
-          <td>—</td>
-          <td>{{ formatTime(folder.created_at) }}</td>
-          <td>—</td>
+          <td>{{ row.size === null ? "—" : formatSize(row.size) }}</td>
+          <td>{{ formatTime(row.created_at) }}</td>
+          <td>{{ row.type === "folder" ? "—" : formatExpiry(row.expires_at) }}</td>
           <td class="action-cell">
-            <button type="button" class="btn btn-icon" aria-label="打开" title="打开" @click="$emit('open', folder.id)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-                <path d="M10 17l5-5-5-5"/>
-                <path d="M15 12H3"/>
-              </svg>
-            </button>
-            <button type="button" class="btn btn-icon btn-icon-danger" aria-label="删除" title="删除" @click="deleteFolder(folder)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 6h18"/>
-                <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
-                <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
-                <path d="M10 11v6M14 11v6"/>
-              </svg>
-            </button>
-          </td>
-        </tr>
-        <tr v-for="file in files" :key="file.id">
-          <td>{{ file.original_name }}</td>
-          <td>{{ formatSize(file.size) }}</td>
-          <td>{{ formatTime(file.created_at) }}</td>
-          <td>{{ formatExpiry(file.expires_at) }}</td>
-          <td class="action-cell">
-            <a class="btn btn-icon" :href="`/api/files/${file.id}/download`" aria-label="下载" title="下载">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3v12"/>
-                <path d="M7 10l5 5 5-5"/>
-                <path d="M5 21h14"/>
-              </svg>
-            </a>
-            <button type="button" class="btn btn-icon" aria-label="分享" title="分享" @click="$emit('share', file)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="18" cy="5" r="3"/>
-                <circle cx="6" cy="12" r="3"/>
-                <circle cx="18" cy="19" r="3"/>
-                <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>
-              </svg>
-            </button>
-            <button type="button" class="btn btn-icon" aria-label="移动" title="移动" @click="$emit('move', file)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                <path d="M10 13h5"/>
-                <path d="M13 10l3 3-3 3"/>
-              </svg>
-            </button>
-            <button type="button" class="btn btn-icon btn-icon-danger" aria-label="删除" title="删除" @click="deleteFile(file)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 6h18"/>
-                <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
-                <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
-                <path d="M10 11v6M14 11v6"/>
-              </svg>
-            </button>
+            <template v-if="row.type === 'folder'">
+              <button type="button" class="btn btn-icon" aria-label="打开" title="打开" @click="$emit('open', row.id)">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                  <path d="M10 17l5-5-5-5"/>
+                  <path d="M15 12H3"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-icon btn-icon-danger" aria-label="删除" title="删除" @click="deleteFolder(row.data)">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18"/>
+                  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+                  <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
+                  <path d="M10 11v6M14 11v6"/>
+                </svg>
+              </button>
+            </template>
+            <template v-else>
+              <a class="btn btn-icon" :href="`/api/files/${row.id}/download`" aria-label="下载" title="下载">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12"/>
+                  <path d="M7 10l5 5 5-5"/>
+                  <path d="M5 21h14"/>
+                </svg>
+              </a>
+              <button type="button" class="btn btn-icon" aria-label="分享" title="分享" @click="$emit('share', row.data)">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3"/>
+                  <circle cx="6" cy="12" r="3"/>
+                  <circle cx="18" cy="19" r="3"/>
+                  <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-icon" aria-label="移动" title="移动" @click="$emit('move', row.data)">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                  <path d="M10 13h5"/>
+                  <path d="M13 10l3 3-3 3"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-icon btn-icon-danger" aria-label="删除" title="删除" @click="deleteFile(row.data)">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18"/>
+                  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+                  <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
+                  <path d="M10 11v6M14 11v6"/>
+                </svg>
+              </button>
+            </template>
           </td>
         </tr>
       </tbody>
