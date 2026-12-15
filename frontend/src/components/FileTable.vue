@@ -206,7 +206,7 @@ async function deleteFile(file) {
               @change="toggleOne(row.id, $event.target.checked)"
             >
           </td>
-          <td>
+          <td class="name-cell" :title="row.name">
             <button
               v-if="row.type === 'folder'"
               type="button"
@@ -216,9 +216,9 @@ async function deleteFile(file) {
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
               </svg>
-              {{ row.name }}
+              <span class="cell-ellipsis">{{ row.name }}</span>
             </button>
-            <span v-else>{{ row.name }}</span>
+            <span v-else class="cell-ellipsis">{{ row.name }}</span>
           </td>
           <td>{{ row.size === null ? "—" : formatSize(row.size) }}</td>
           <td>{{ row.fileType }}</td>

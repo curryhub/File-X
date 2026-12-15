@@ -407,6 +407,28 @@ table {
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.82rem;
+  table-layout: fixed;
+}
+
+th:nth-child(1) {
+  width: 42px;
+}
+
+th:nth-child(3) {
+  width: 96px;
+}
+
+th:nth-child(4) {
+  width: 84px;
+}
+
+th:nth-child(5),
+th:nth-child(6) {
+  width: 146px;
+}
+
+th:nth-child(7) {
+  width: 188px;
 }
 
 thead {
@@ -519,7 +541,17 @@ th:hover .sort-icon,
 td {
   padding: 0.8rem 1rem;
   vertical-align: middle;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 tbody tr:not(:last-child) td {
@@ -740,8 +772,11 @@ tbody tr:focus-within .action-cell .btn-icon,
 
 .share-list a {
   flex: 1 1 220px;
+  min-width: 0;
   color: var(--accent);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -831,11 +866,21 @@ tbody tr:focus-within .action-cell .btn-icon,
 
 .breadcrumbs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.35rem;
+  max-width: 100%;
+  overflow: hidden;
   font-size: 0.95rem;
   line-height: 1.4;
+}
+
+.crumb-current,
+.breadcrumbs .link-btn {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .crumb-sep {
@@ -1019,6 +1064,7 @@ tbody tr:focus-within .action-cell .btn-icon,
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  max-width: 100%;
   padding: 0;
   border: 0;
   background: transparent;

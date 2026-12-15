@@ -60,7 +60,7 @@ function shareUrl(share) {
     <p class="error">{{ error }}</p>
     <ul class="share-list">
       <li v-for="share in shares" :key="share.id">
-        <a :href="`/s/${share.token}`" target="_blank" rel="noopener">{{ shareUrl(share) }}</a>
+        <a :href="`/s/${share.token}`" :title="shareUrl(share)" target="_blank" rel="noopener">{{ shareUrl(share) }}</a>
         <span>{{ share.download_count }}{{ share.max_downloads ? "/" + share.max_downloads : "" }}</span>
         <button type="button" class="btn btn-small btn-danger" @click="revokeShare(share)">取消分享</button>
       </li>

@@ -56,8 +56,8 @@ async function createFolder() {
         <button type="button" class="link-btn" @click="$emit('root')">根目录</button>
         <template v-for="(crumb, index) in breadcrumbs" :key="crumb.id">
           <span class="crumb-sep">/</span>
-          <span v-if="index === breadcrumbs.length - 1" class="crumb-current">{{ crumb.name }}</span>
-          <button v-else type="button" class="link-btn" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
+          <span v-if="index === breadcrumbs.length - 1" class="crumb-current" :title="crumb.name">{{ crumb.name }}</span>
+          <button v-else type="button" class="link-btn" :title="crumb.name" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
         </template>
       </nav>
     </div>
