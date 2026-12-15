@@ -19,6 +19,7 @@ def test_static_assets(client):
     assert "上传文件" in js.text
     assert "新建文件夹" in js.text
     assert "拖入文件" in js.text
+    assert "上传时间" in js.text
     assert "修改密码" in js.text
     assert "清空文件" in js.text
     assert 'aria-label="设置"' in js.text or "设置" in js.text

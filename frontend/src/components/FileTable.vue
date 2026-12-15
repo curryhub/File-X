@@ -14,8 +14,14 @@ function formatSize(n) {
   return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
+function formatTime(ts) {
+  const d = new Date(ts * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function formatExpiry(ts) {
-  return ts ? new Date(ts * 1000).toLocaleString() : "永不过期";
+  return ts ? formatTime(ts) : "永不过期";
 }
 
 async function deleteFolder(folder) {
@@ -37,11 +43,11 @@ async function deleteFile(file) {
   <div class="table-wrapper" tabindex="0" role="region" aria-label="文件列表">
     <table>
       <thead>
-        <tr><th>文件名</th><th>大小</th><th>过期时间</th><th>操作</th></tr>
+        <tr><th>文件名</th><th>大小</th><th>上传时间</th><th>过期时间</th><th>操作</th></tr>
       </thead>
       <tbody>
         <tr v-if="!folders.length && !files.length">
-          <td colspan="4" class="empty-cell">暂无文件</td>
+          <td colspan="5" class="empty-cell">暂无文件</td>
         </tr>
         <tr v-for="folder in folders" :key="folder.id">
           <td>
@@ -53,6 +59,7 @@ async function deleteFile(file) {
             </button>
           </td>
           <td>—</td>
+          <td>{{ formatTime(folder.created_at) }}</td>
           <td>—</td>
           <td>
             <button type="button" class="btn btn-small" @click="$emit('open', folder.id)">打开</button>
@@ -62,6 +69,7 @@ async function deleteFile(file) {
         <tr v-for="file in files" :key="file.id">
           <td>{{ file.original_name }}</td>
           <td>{{ formatSize(file.size) }}</td>
+          <td>{{ formatTime(file.created_at) }}</td>
           <td>{{ formatExpiry(file.expires_at) }}</td>
           <td>
             <a class="btn btn-small" :href="`/api/files/${file.id}/download`">下载</a>

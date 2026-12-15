@@ -510,10 +510,14 @@ td:last-child .btn:last-child {
   }
 
   td:nth-child(3)::before {
-    content: "过期时间";
+    content: "上传时间";
   }
 
   td:nth-child(4)::before {
+    content: "过期时间";
+  }
+
+  td:nth-child(5)::before {
     content: "操作";
   }
 
