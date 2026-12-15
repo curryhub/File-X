@@ -49,8 +49,44 @@ def test_csrf_enforced(settings):
         assert r.status_code == 201
 
 
-def test_csrf_cookie_set_on_index(client):
-    assert "csrf_token" in client.cookies
+def test_csrf_cookie_set_on_index(settings):
+    with TestClient(create_app(settings)) as c:
+        r = c.get("/")
+        assert r.status_code == 200
+        assert "csrf_token" in c.cookies
+        assert "csrf_token=" in r.headers.get("set-cookie", "")
+
+
+@pytest.mark.parametrize(
+    "method,path,kwargs",
+    [
+        ("POST", "/api/auth/register", {"json": {"username": "bob", "password": "Abcdefgh12"}}),
+        ("POST", "/api/auth/login", {"json": {"username": "bob", "password": "Abcdefgh12"}}),
+        ("POST", "/api/auth/logout", {}),
+        ("POST", "/api/files", {}),
+        ("PATCH", "/api/files/does-not-exist", {"json": {"folder_id": None}}),
+        ("DELETE", "/api/files/does-not-exist", {}),
+        ("POST", "/api/folders", {"json": {"name": "x"}}),
+        ("DELETE", "/api/folders/does-not-exist", {}),
+        ("POST", "/api/files/does-not-exist/shares", {"json": {}}),
+        ("DELETE", "/api/shares/does-not-exist", {}),
+    ],
+)
+def test_csrf_blocks_all_mutating_api_endpoints(settings, method, path, kwargs):
+    with TestClient(create_app(settings)) as c:
+        c.get("/")
+        cookie = c.cookies["csrf_token"]
+        assert cookie
+        c.headers["X-CSRF-Token"] = cookie
+        assert c.post(
+            "/api/auth/register", json={"username": "alice", "password": "Abcdefgh12"}
+        ).status_code == 201
+        session = c.cookies["session"]
+    with TestClient(create_app(settings), cookies={"session": session}) as raw:
+        raw.get("/")
+        r = raw.request(method, path, **kwargs)
+        assert r.status_code == 403
+        assert r.json() == {"detail": "csrf failed"}
 
 
 def test_security_headers(client):

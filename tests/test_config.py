@@ -40,9 +40,19 @@ def test_storage_dir_defaults_under_data_dir(tmp_path):
         ("CLEANUP_INTERVAL_SECONDS", "0"),
         ("MAX_UPLOAD_SIZE", "0"),
         ("SESSION_EXPIRE_SECONDS", "0"),
+        ("MAX_LOGIN_FAILURES", "-1"),
+        ("MAX_LOGIN_FAILURES", "abc"),
+        ("COOKIE_SECURE", "maybe"),
     ],
 )
 def test_invalid_values_raise(tmp_path, key, value):
     env = {"DATA_DIR": str(tmp_path / "d"), key: value}
     with pytest.raises(ValueError):
         load_settings(env)
+
+
+def test_cookie_secure_parsing(tmp_path):
+    env = {"DATA_DIR": str(tmp_path / "d")}
+    assert load_settings({**env, "COOKIE_SECURE": "TRUE"}).cookie_secure is True
+    assert load_settings({**env, "COOKIE_SECURE": "False"}).cookie_secure is False
+    assert load_settings(env).max_login_failures == 5

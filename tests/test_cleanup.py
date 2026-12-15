@@ -150,3 +150,24 @@ def test_cleanup_cli(tmp_path):
     )
     assert proc.returncode == 0, proc.stderr
     assert "files=1 shares=0" in proc.stdout
+
+
+def test_cleanup_prunes_stale_login_failures(settings):
+    now = utcnow()
+    seed(settings, [])
+    conn = connect(settings.data_dir / "file-x.db")
+    conn.execute(
+        "INSERT INTO login_failures(username, failed_count, updated_at) VALUES (?,?,?)",
+        ("olduser", 3, now - 31 * 86400),
+    )
+    conn.execute(
+        "INSERT INTO login_failures(username, failed_count, updated_at) VALUES (?,?,?)",
+        ("recent", 2, now - 60),
+    )
+    conn.commit()
+    conn.close()
+    cleanup_once(settings, now=now)
+    conn = connect(settings.data_dir / "file-x.db")
+    names = {r["username"] for r in conn.execute("SELECT username FROM login_failures")}
+    conn.close()
+    assert names == {"recent"}

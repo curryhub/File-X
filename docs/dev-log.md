@@ -38,5 +38,6 @@
 - 登录失败清空：`login_failures` 表 + `MAX_LOGIN_FAILURES`（默认 5，0 禁用）；达到阈值清空该账号文件、文件夹、分享、会话和磁盘文件，账号保留、计数清零、成功登录重置；日志仅记录 `login wipe user=<name> files=<n>`。
 - 文件夹：`folders` 表 + `files.folder_id`（旧库自动 `ALTER TABLE` 迁移），多级、同层重名 409、深度上限 20、递归删除清理磁盘与分享，上传/列表/移动接口按文件夹作用域，跨用户 404。
 - 前端：Vue 3 + Vite（`frontend/`，产物 `app/static/dist` 不入库），新 logo `logo.svg`/`favicon.svg`；AuthView/AppHeader/FolderBar/UploadForm/FileTable/ShareDialog/MoveDialog；XHR 上传进度、分钟单位、响应式与深浅色样式迁移。
-- 验证：85 passed（先 `pnpm --dir frontend build`）；ui-copy-guard 通过；curl 冒烟覆盖 CSRF/文件夹/上传/分享/清空策略。
+- 验证：100 passed（先 `pnpm --dir frontend build`）；ui-copy-guard 通过；curl 冒烟覆盖 CSRF/文件夹/上传/分享/清空策略。
+- 复核修复：清理任务顺带删除超过 30 天的 `login_failures` 记录；补充 `/` 下发 CSRF Cookie、所有写方法端点 CSRF 403、新配置校验的测试。
 - 说明：本机 Chromium 仍缺 `libatk-1.0.so.0`，未做浏览器截图实测。
