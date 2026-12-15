@@ -103,6 +103,10 @@ async function runSearch(page = 1) {
   }
 }
 
+function handleSearchInput() {
+  if (!searchQuery.value.trim() && searchMode.value) runSearch(1);
+}
+
 async function refreshCurrent() {
   if (searchMode.value) await runSearch(searchPage.value);
   else await loadFolder(currentFolderId.value);
@@ -204,13 +208,26 @@ onMounted(refresh);
               @unauthorized="user = null"
             />
           </template>
+          <template #search>
+            <form class="search-bar" @submit.prevent="runSearch(1)">
+              <input
+                v-model="searchQuery"
+                type="search"
+                placeholder="搜索文件"
+                aria-label="搜索文件"
+                @input="handleSearchInput"
+              >
+              <button type="submit" class="btn btn-icon search-btn" aria-label="搜索" title="搜索">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="M21 21l-4.3-4.3"/>
+                </svg>
+              </button>
+            </form>
+          </template>
         </FolderBar>
       </section>
       <section class="panel table-panel">
-        <form class="search-bar" @submit.prevent="runSearch(1)">
-          <input v-model="searchQuery" type="search" placeholder="搜索文件" aria-label="搜索文件">
-          <button type="submit" class="btn btn-small">搜索</button>
-        </form>
         <div v-if="selectedIds.length" class="batch-bar">
           <span class="batch-count">已选 {{ selectedIds.length }} 项</span>
           <button type="button" class="btn btn-small" @click="downloadSelected">下载</button>

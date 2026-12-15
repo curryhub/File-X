@@ -101,3 +101,5 @@
   - 账号与后台：IP 登录限速（`LOGIN_RATE_LIMIT`/`LOGIN_RATE_WINDOW_SECONDS`）、管理员禁用/启用用户与重置密码、审计日志（后台新 Tab）、退出其他设备（设置窗口）、每用户存储配额（`USER_STORAGE_QUOTA`）。
   - 健壮性：删除/清理磁盘异常不再 500、上传写盘移入线程池、非 UTF-8 文件名恢复、uvicorn 访问日志分享 token 脱敏、清理任务清扫 1 小时以上未引用孤儿文件。
   - 运维：`scripts/backup.sh`、`scripts/restore.sh`、`deploy/file-x.service`（systemd --user 示例）与部署文档；API 文档使用内置 `/docs`。159 项测试通过。
+
+- 2026-12-15 搜索框移到上传文件/新建文件夹同行右侧，缩短搜索框，搜索按钮改为放大镜图标按钮。
