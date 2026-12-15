@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 import secrets
 from typing import Annotated
 
@@ -17,6 +18,8 @@ SCRYPT_R = 8
 SCRYPT_P = 1
 SCRYPT_DKLEN = 32
 SESSION_COOKIE = "session"
+
+logger = logging.getLogger(__name__)
 
 Username = Annotated[str, Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
 
@@ -93,6 +96,36 @@ def get_current_user(request: Request, conn=Depends(get_db)):
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 
+def _bump_login_failure(conn, username: str) -> int:
+    now = utcnow()
+    conn.execute(
+        "INSERT INTO login_failures(username, failed_count, updated_at) VALUES (?, 1, ?)"
+        " ON CONFLICT(username) DO UPDATE SET"
+        " failed_count = failed_count + 1, updated_at = excluded.updated_at",
+        (username, now),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT failed_count FROM login_failures WHERE username = ?", (username,)
+    ).fetchone()
+    return row["failed_count"]
+
+
+def wipe_user_data(conn, user_id: str, username: str, settings) -> int:
+    rows = conn.execute("SELECT stored_name FROM files WHERE user_id = ?", (user_id,)).fetchall()
+    conn.execute("DELETE FROM files WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM login_failures WHERE username = ?", (username,))
+    conn.commit()
+    for row in rows:
+        try:
+            (settings.storage_dir / row["stored_name"]).unlink()
+        except FileNotFoundError:
+            pass
+    logger.warning("login wipe user=%s files=%d", username, len(rows))
+    return len(rows)
+
+
 def _set_session_cookie(response: Response, request: Request, token: str) -> None:
     response.set_cookie(
         SESSION_COOKIE,
@@ -127,6 +160,8 @@ def register(body: RegisterRequest, request: Request, response: Response, conn=D
         conn.commit()
     except sqlite3.IntegrityError:
         raise HTTPException(status_code=409, detail="username taken") from None
+    conn.execute("DELETE FROM login_failures WHERE username = ?", (body.username,))
+    conn.commit()
     token = create_session(conn, user_id, request.app.state.settings.session_expire_seconds)
     _set_session_cookie(response, request, token)
     return {"username": body.username}
@@ -134,19 +169,26 @@ def register(body: RegisterRequest, request: Request, response: Response, conn=D
 
 @router.post("/login")
 def login(body: LoginRequest, request: Request, response: Response, conn=Depends(get_db)):
+    settings = request.app.state.settings
     row = conn.execute(
         "SELECT id, username, password_hash FROM users WHERE username = ?", (body.username,)
     ).fetchone()
     if row is None:
         verify_password(body.password, _DUMMY_HASH)
+        _bump_login_failure(conn, body.username)
         raise HTTPException(status_code=401, detail="invalid credentials")
     if not verify_password(body.password, row["password_hash"]):
+        failures = _bump_login_failure(conn, body.username)
+        if settings.max_login_failures > 0 and failures >= settings.max_login_failures:
+            wipe_user_data(conn, row["id"], row["username"], settings)
         raise HTTPException(status_code=401, detail="invalid credentials")
+    conn.execute("DELETE FROM login_failures WHERE username = ?", (body.username,))
+    conn.commit()
     old_token = request.cookies.get(SESSION_COOKIE)
     if old_token:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(old_token),))
         conn.commit()
-    token = create_session(conn, row["id"], request.app.state.settings.session_expire_seconds)
+    token = create_session(conn, row["id"], settings.session_expire_seconds)
     _set_session_cookie(response, request, token)
     return {"username": row["username"]}
 

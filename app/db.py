@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS shares (
     download_count INTEGER NOT NULL DEFAULT 0,
     revoked_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS login_failures (
+    username TEXT PRIMARY KEY,
+    failed_count INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_files_user ON files(user_id);
 CREATE INDEX IF NOT EXISTS idx_files_expires ON files(expires_at);
