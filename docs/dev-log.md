@@ -90,3 +90,5 @@
 - 2026-12-15 管理员创建账号与激活码：管理员用户管理支持直接创建账号（`POST /api/admin/users`）与生成/查看激活码（`POST/GET /api/admin/activation-codes`）；非首个注册用户必须提供未使用的激活码（`GET /api/auth/registration-info` 告知前端，注册失败回滚不消耗激活码，激活码记录使用人）；新增 `REQUIRE_ACTIVATION_CODE` 开关（默认 true）。147 项测试通过（新增 `tests/test_activation.py`）。
 
 - 2026-12-15 将管理员入口的名称由“管理”改为“后台管理”（顶栏按钮 tooltip/aria-label 与管理弹窗标题）。
+
+- 2026-12-15 后台管理改为标签页（Tab）切换：用户管理与激活码不同时展示，点击标签切换功能。

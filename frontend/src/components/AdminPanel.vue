@@ -13,6 +13,7 @@ const newUsername = ref("");
 const newPassword = ref("");
 const createError = ref("");
 const createMessage = ref("");
+const activeTab = ref("users");
 
 function formatSize(n) {
   if (n < 1024) return `${n} B`;
@@ -86,7 +87,26 @@ async function deleteUser(user) {
     <h2 class="dialog-title">后台管理</h2>
     <p class="error">{{ error }}</p>
 
-    <section class="admin-section">
+    <div class="tabs" role="tablist">
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        :class="{ active: activeTab === 'users' }"
+        :aria-selected="activeTab === 'users'"
+        @click="activeTab = 'users'"
+      >用户管理</button>
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        :class="{ active: activeTab === 'codes' }"
+        :aria-selected="activeTab === 'codes'"
+        @click="activeTab = 'codes'"
+      >激活码</button>
+    </div>
+
+    <section v-if="activeTab === 'users'" class="admin-section">
       <h3 class="settings-title">用户管理</h3>
       <form class="admin-inline-form" @submit.prevent="createAccount">
         <label class="field-inline">用户名<input v-model="newUsername" maxlength="64" required></label>
@@ -122,7 +142,7 @@ async function deleteUser(user) {
       </div>
     </section>
 
-    <section class="admin-section">
+    <section v-if="activeTab === 'codes'" class="admin-section">
       <div class="admin-section-head">
         <h3 class="settings-title">激活码</h3>
         <button type="button" class="btn btn-small btn-primary" @click="generateCode">生成激活码</button>
