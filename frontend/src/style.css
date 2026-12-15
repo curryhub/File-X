@@ -624,14 +624,18 @@ tbody tr:focus-within .action-cell .btn-icon,
   }
 
   td:nth-child(4)::before {
-    content: "上传时间";
+    content: "类型";
   }
 
   td:nth-child(5)::before {
-    content: "过期时间";
+    content: "上传时间";
   }
 
   td:nth-child(6)::before {
+    content: "过期时间";
+  }
+
+  td:nth-child(7)::before {
     content: "操作";
   }
 

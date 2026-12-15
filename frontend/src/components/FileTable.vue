@@ -15,9 +15,46 @@ const sortDir = ref("asc");
 const columns = [
   { key: "name", label: "文件名" },
   { key: "size", label: "大小" },
+  { key: "fileType", label: "类型" },
   { key: "created_at", label: "上传时间" },
   { key: "expires_at", label: "过期时间" },
 ];
+
+const TYPE_MAP = {
+  image: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "ico", "heic", "avif"],
+  video: ["mp4", "mkv", "mov", "avi", "webm", "flv", "m4v", "wmv"],
+  audio: ["mp3", "wav", "flac", "aac", "ogg", "m4a"],
+  document: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "csv", "rtf"],
+  archive: ["zip", "rar", "7z", "tar", "gz", "bz2", "xz"],
+  code: ["js", "ts", "jsx", "tsx", "py", "java", "go", "c", "cpp", "h", "html", "css", "json", "xml", "yaml", "yml", "sh", "sql"],
+  app: ["apk", "ipa", "exe", "msi", "dmg", "deb", "rpm"],
+};
+
+function detectType(name, contentType) {
+  if (name.includes(".")) {
+    const ext = name.split(".").pop().toLowerCase();
+    const found = Object.entries(TYPE_MAP).find(([, list]) => list.includes(ext));
+    if (found) {
+      const labels = {
+        image: "图片",
+        video: "视频",
+        audio: "音频",
+        document: "文档",
+        archive: "压缩包",
+        code: "代码",
+        app: "安装包",
+      };
+      return labels[found[0]];
+    }
+  }
+  const ct = (contentType || "").toLowerCase();
+  if (ct.startsWith("image/")) return "图片";
+  if (ct.startsWith("video/")) return "视频";
+  if (ct.startsWith("audio/")) return "音频";
+  if (ct.startsWith("text/") || ct === "application/pdf") return "文档";
+  if (ct.includes("zip") || ct.includes("compressed") || ct.includes("tar")) return "压缩包";
+  return "其他";
+}
 
 const rows = computed(() => {
   const folderRows = props.folders.map((folder) => ({
@@ -25,6 +62,7 @@ const rows = computed(() => {
     id: folder.id,
     name: folder.name,
     size: null,
+    fileType: "文件夹",
     created_at: folder.created_at,
     expires_at: null,
     data: folder,
@@ -34,6 +72,7 @@ const rows = computed(() => {
     id: file.id,
     name: file.original_name,
     size: file.size,
+    fileType: detectType(file.original_name, file.content_type),
     created_at: file.created_at,
     expires_at: file.expires_at,
     data: file,
@@ -155,7 +194,7 @@ async function deleteFile(file) {
       </thead>
       <tbody>
         <tr v-if="!rows.length">
-          <td colspan="6" class="empty-cell">暂无文件</td>
+          <td colspan="7" class="empty-cell">暂无文件</td>
         </tr>
         <tr v-for="row in rows" :key="`${row.type}:${row.id}`">
           <td class="check-cell">
@@ -182,6 +221,7 @@ async function deleteFile(file) {
             <span v-else>{{ row.name }}</span>
           </td>
           <td>{{ row.size === null ? "—" : formatSize(row.size) }}</td>
+          <td>{{ row.fileType }}</td>
           <td>{{ formatTime(row.created_at) }}</td>
           <td>{{ row.type === "folder" ? "—" : formatExpiry(row.expires_at) }}</td>
           <td class="action-cell">
