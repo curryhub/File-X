@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    wipe_on_failure INTEGER NOT NULL DEFAULT 1
+    wipe_on_failure INTEGER NOT NULL DEFAULT 1,
+    is_admin INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -91,12 +92,21 @@ def init_db(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE users ADD COLUMN wipe_on_failure INTEGER NOT NULL DEFAULT 1"
         )
+    if "is_admin" not in user_columns:
+        conn.execute("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(files)")}
     if "folder_id" not in columns:
         conn.execute(
             "ALTER TABLE files ADD COLUMN folder_id TEXT REFERENCES folders(id) ON DELETE CASCADE"
         )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_files_folder ON files(folder_id)")
+    has_admin = conn.execute("SELECT 1 FROM users WHERE is_admin = 1 LIMIT 1").fetchone()
+    if has_admin is None:
+        first = conn.execute(
+            "SELECT id FROM users ORDER BY created_at, id LIMIT 1"
+        ).fetchone()
+        if first is not None:
+            conn.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (first["id"],))
     conn.commit()
     row = conn.execute("PRAGMA database_list").fetchone()
     if row is not None and row[2]:

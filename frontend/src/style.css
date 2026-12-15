@@ -1088,3 +1088,53 @@ tbody tr:focus-within .action-cell .btn-icon,
   color: var(--accent);
   flex: none;
 }
+
+
+/* Admin panel */
+.dialog-large {
+  width: min(94vw, 920px);
+}
+
+.admin-section {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-end: 1.1rem;
+}
+
+.admin-scroll {
+  overflow: auto;
+  max-block-size: 38dvh;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.admin-table {
+  table-layout: auto;
+  font-size: 0.82rem;
+}
+
+.admin-table th {
+  position: static;
+  background: var(--surface-subtle);
+}
+
+.admin-table th:nth-child(n) {
+  width: auto;
+}
+
+.admin-table td {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.admin-table td.name-cell {
+  overflow: hidden;
+}
+
+.admin-actions {
+  white-space: nowrap;
+}
+
+.admin-actions .btn {
+  margin-inline-end: 0.35rem;
+}

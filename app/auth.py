@@ -111,13 +111,19 @@ def get_current_user(request: Request, conn=Depends(get_db)):
     if not token:
         raise HTTPException(status_code=401, detail="not authenticated")
     row = conn.execute(
-        "SELECT u.id, u.username, u.wipe_on_failure FROM sessions s JOIN users u ON u.id = s.user_id"
-        " WHERE s.token_hash = ? AND s.expires_at > ?",
+        "SELECT u.id, u.username, u.wipe_on_failure, u.is_admin FROM sessions s"
+        " JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
         (_token_hash(token), utcnow()),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=401, detail="not authenticated")
     return row
+
+
+def require_admin(user=Depends(get_current_user)):
+    if not user["is_admin"]:
+        raise HTTPException(status_code=403, detail="admin required")
+    return user
 
 
 _DUMMY_HASH = hash_password("dummy-password-for-timing")
@@ -208,7 +214,8 @@ def register(body: RegisterRequest, request: Request, response: Response, conn=D
     user_id = secrets.token_urlsafe(16)
     try:
         conn.execute(
-            "INSERT INTO users(id, username, password_hash, created_at) VALUES (?,?,?,?)",
+            "INSERT INTO users(id, username, password_hash, created_at, is_admin)"
+            " VALUES (?,?,?,?, CASE WHEN (SELECT COUNT(*) FROM users) = 0 THEN 1 ELSE 0 END)",
             (user_id, body.username, hash_password(body.password), utcnow()),
         )
         conn.commit()
@@ -303,7 +310,7 @@ def logout(request: Request, conn=Depends(get_db)):
 
 @router.get("/me")
 def me(user=Depends(get_current_user)):
-    return {"username": user["username"]}
+    return {"username": user["username"], "is_admin": bool(user["is_admin"])}
 
 
 @router.post("/change-password")

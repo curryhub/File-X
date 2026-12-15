@@ -1,6 +1,9 @@
 <script setup>
-defineProps({ username: { type: String, required: true } });
-defineEmits(["logout", "open-settings"]);
+defineProps({
+  username: { type: String, required: true },
+  isAdmin: { type: Boolean, default: false },
+});
+defineEmits(["logout", "open-settings", "open-admin"]);
 </script>
 
 <template>
@@ -10,6 +13,19 @@ defineEmits(["logout", "open-settings"]);
       File X
     </span>
     <div class="user-area">
+      <button
+        v-if="isAdmin"
+        type="button"
+        class="btn btn-icon"
+        aria-label="管理"
+        title="管理"
+        @click="$emit('open-admin')"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </button>
       <button
         type="button"
         class="btn btn-icon"

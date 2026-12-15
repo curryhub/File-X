@@ -12,7 +12,7 @@ def test_register_and_me(client):
     assert r.status_code == 201
     me = client.get("/api/auth/me")
     assert me.status_code == 200
-    assert me.json() == {"username": "alice"}
+    assert me.json() == {"username": "alice", "is_admin": True}
 
 
 def test_duplicate_register(client):

@@ -9,6 +9,7 @@ import FileTable from "./components/FileTable.vue";
 import ShareDialog from "./components/ShareDialog.vue";
 import MoveDialog from "./components/MoveDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
+import AdminPanel from "./components/AdminPanel.vue";
 
 const user = ref(null);
 const currentFolderId = ref(null);
@@ -19,6 +20,7 @@ const shareFile = ref(null);
 const moveTargets = ref({ files: [], folders: [] });
 const selectedIds = ref([]);
 const settingsOpen = ref(false);
+const adminOpen = ref(false);
 
 async function loadFolder(id = currentFolderId.value) {
   if (id) {
@@ -119,8 +121,10 @@ onMounted(refresh);
     <section v-else id="app-view">
       <AppHeader
         :username="user.username"
+        :is-admin="user.is_admin"
         @logout="logout"
         @open-settings="settingsOpen = true"
+        @open-admin="adminOpen = true"
       />
       <section class="folder-panel">
         <FolderBar
@@ -174,6 +178,11 @@ onMounted(refresh);
         @moved="moveTargets = { files: [], folders: [] }; loadFolder(currentFolderId)"
       />
       <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
+      <AdminPanel
+        v-if="adminOpen"
+        :current-username="user.username"
+        @close="adminOpen = false; loadFolder(currentFolderId)"
+      />
     </section>
   </main>
 </template>

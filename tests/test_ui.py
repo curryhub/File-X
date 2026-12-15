@@ -22,6 +22,8 @@ def test_static_assets(client):
     assert "上传时间" in js.text
     assert "压缩包" in js.text
     assert "修改密码" in js.text
+    assert "用户管理" in js.text
+    assert "文件管理" in js.text
     assert "清空文件" in js.text
     assert 'aria-label="设置"' in js.text or "设置" in js.text
     css = re.search(r'href="(/static/assets/[^"]+\.css)"', html)
