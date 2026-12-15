@@ -85,7 +85,7 @@ onMounted(refresh);
         @logout="logout"
         @open-settings="settingsOpen = true"
       />
-      <section class="panel folder-panel">
+      <section class="folder-panel">
         <FolderBar
           :breadcrumbs="breadcrumbs"
           :current-folder-id="currentFolderId"
