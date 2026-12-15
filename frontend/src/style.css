@@ -1207,13 +1207,15 @@ tbody tr:focus-within .action-cell .btn-icon,
   gap: 0.35rem;
 }
 
-.search-bar input {
+.folder-actions .search-bar input:not([type="file"]) {
   flex: none;
   width: 160px;
+  height: 36px;
   min-height: 36px;
-  padding: 0.25rem 0.55rem;
+  padding: 0 0.55rem;
   font-size: 0.85rem;
   border-color: var(--border);
+  border-radius: 8px;
 }
 
 
