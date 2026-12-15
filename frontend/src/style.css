@@ -406,6 +406,7 @@ table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
+  font-size: 0.82rem;
 }
 
 thead {
@@ -421,7 +422,7 @@ th {
   background: var(--surface-subtle);
   border-block-end: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: inherit;
   font-weight: 600;
   text-align: start;
   white-space: nowrap;
@@ -611,7 +612,7 @@ tbody tr:focus-within .action-cell .btn-icon,
 
   td::before {
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: inherit;
     text-align: start;
   }
 
