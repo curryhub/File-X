@@ -1,4 +1,4 @@
-# file-ops 项目规则
+# File X 项目规则
 
 - 本机规则见 `/home/wenhu.shan/.kimi-code/AGENTS.md`。
 - 虚拟环境：`/opt/kdev/agents/wenhu.shan/venvs/file-ops`。

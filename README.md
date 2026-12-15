@@ -1,6 +1,6 @@
-# file-ops
+# File X
 
-Multi-user file manager: upload, download, share links with optional expiry/download limits, delete, and expiration auto-delete.
+File X — multi-user file manager: upload, download, share links with optional expiry/download limits, delete, and expiration auto-delete.
 
 ## Quick start
 

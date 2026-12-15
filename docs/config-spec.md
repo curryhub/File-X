@@ -1,4 +1,4 @@
-# 配置事实（file-ops）
+# 配置事实（File X）
 
 所有配置来自环境变量，由 `app/config.py:load_settings()` 解析；非法值在启动时抛 `ValueError` 并退出。
 
