@@ -88,6 +88,8 @@ async function toggleWipe(event) {
       <label class="toggle-row">
         <input
           type="checkbox"
+          role="switch"
+          class="switch"
           :checked="wipeOnFailure"
           :disabled="maxFailures === 0"
           @change="toggleWipe"
