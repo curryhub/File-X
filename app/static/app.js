@@ -42,6 +42,16 @@ async function loadFiles() {
   files = body;
   const tbody = $("files");
   tbody.replaceChildren();
+  if (files.length === 0) {
+    const empty = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 4;
+    cell.className = "empty-cell";
+    cell.textContent = "暂无文件";
+    empty.append(cell);
+    tbody.append(empty);
+    return;
+  }
   for (const f of files) {
     const tr = document.createElement("tr");
 
@@ -58,12 +68,15 @@ async function loadFiles() {
     const link = document.createElement("a");
     link.href = `/api/files/${f.id}/download`;
     link.textContent = "下载";
+    link.className = "btn btn-small";
     const shareBtn = document.createElement("button");
     shareBtn.type = "button";
+    shareBtn.className = "btn btn-small";
     shareBtn.textContent = "分享";
     shareBtn.addEventListener("click", () => openShare(f.id));
     const delBtn = document.createElement("button");
     delBtn.type = "button";
+    delBtn.className = "btn btn-small btn-danger";
     delBtn.textContent = "删除";
     delBtn.addEventListener("click", () => deleteFile(f));
     actions.append(link, shareBtn, delBtn);
@@ -176,6 +189,7 @@ function renderShares() {
     meta.textContent = ` ${s.download_count}${s.max_downloads ? "/" + s.max_downloads : ""}`;
     const revoke = document.createElement("button");
     revoke.type = "button";
+    revoke.className = "btn btn-small btn-danger";
     revoke.textContent = "取消分享";
     revoke.addEventListener("click", async () => {
       const { res } = await api(`/api/shares/${s.id}`, { method: "DELETE" });

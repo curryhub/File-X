@@ -28,3 +28,4 @@
 
 - 项目更名为 **File X**（界面标题、README、文档标题、pyproject 包名）；目录 `file-x`、虚拟环境路径与 SQLite 文件名 `file-x.db` 保持不变。
 - 更正上条：已按用户要求全面更名——仓库目录 `file-ops` → `file-x`、虚拟环境 → `/opt/kdev/agents/wenhu.shan/venvs/file-x`、SQLite 文件 `fileops.db` → `file-x.db`（现有 `data/fileops.db` 已迁移为 `data/file-x.db`）、设计/计划文档文件名中的 `file-ops` → `file-x`。上条中“保持不变”的说法作废。
+- 2026-12-15 页面美化：卡片式布局、靛蓝主色设计 tokens、自动深/浅色（prefers-color-scheme）、粘性顶栏与表头、响应式表格（容器查询窄屏堆叠）、原生 dialog 遮罩与阴影、空状态“暂无文件”。仅改 `app/static/{style.css,index.html,app.js}`，接口与 DOM id 不变；57 项测试与 ui-copy-guard 通过。说明：本机 Chromium 缺 `libatk-1.0.so.0` 等系统库，无法启动真实浏览器截图验证，视觉结论未经真机屏幕实测。

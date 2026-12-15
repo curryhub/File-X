@@ -8,55 +8,72 @@
 </head>
 <body>
 <main>
-  <section id="auth-view" hidden>
-    <h1>File X</h1>
-    <form id="auth-form">
-      <label>用户名<input id="username" name="username" autocomplete="username" required minlength="3" maxlength="64"></label>
-      <label>密码<input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
-      <button type="submit" id="auth-submit">登录</button>
-      <button type="button" id="auth-toggle">注册</button>
-    </form>
-    <p id="auth-error" class="error"></p>
+  <section id="auth-view" class="auth" hidden>
+    <div class="auth-card">
+      <div class="brand-mark" aria-hidden="true">FX</div>
+      <h1>File X</h1>
+      <form id="auth-form">
+        <label class="field">用户名<input id="username" name="username" autocomplete="username" required minlength="3" maxlength="64"></label>
+        <label class="field">密码<input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+        <p id="auth-error" class="error"></p>
+        <div class="button-row">
+          <button type="submit" id="auth-submit" class="btn btn-primary">登录</button>
+          <button type="button" id="auth-toggle" class="btn">注册</button>
+        </div>
+      </form>
+    </div>
   </section>
 
   <section id="app-view" hidden>
-    <header>
-      <span id="who"></span>
-      <button id="logout" type="button">退出</button>
+    <header class="topbar">
+      <span class="brand">File X</span>
+      <div class="user-area">
+        <span id="who" class="username"></span>
+        <button id="logout" type="button" class="btn btn-small">退出</button>
+      </div>
     </header>
 
-    <form id="upload-form">
-      <input type="file" id="file" name="file" required>
-      <label>过期
-        <select id="expiry">
-          <option value="">默认</option>
-          <option value="3600">1 小时</option>
-          <option value="86400">1 天</option>
-          <option value="604800">7 天</option>
-          <option value="custom">自定义(秒)</option>
-        </select>
-      </label>
-      <input type="number" id="expiry-custom" min="0" placeholder="秒" hidden>
-      <button type="submit">上传</button>
-    </form>
-    <p id="upload-error" class="error"></p>
+    <section class="panel">
+      <form id="upload-form" class="upload-form">
+        <input type="file" id="file" name="file" required>
+        <label class="field-inline">过期
+          <select id="expiry">
+            <option value="">默认</option>
+            <option value="3600">1 小时</option>
+            <option value="86400">1 天</option>
+            <option value="604800">7 天</option>
+            <option value="custom">自定义(秒)</option>
+          </select>
+        </label>
+        <input type="number" id="expiry-custom" min="0" placeholder="秒" hidden>
+        <button type="submit" class="btn btn-primary">上传</button>
+      </form>
+      <p id="upload-error" class="error"></p>
+    </section>
 
-    <table>
-      <thead>
-        <tr><th>文件名</th><th>大小</th><th>过期时间</th><th>操作</th></tr>
-      </thead>
-      <tbody id="files"></tbody>
-    </table>
+    <section class="panel table-panel">
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="文件列表">
+        <table>
+          <thead>
+            <tr><th>文件名</th><th>大小</th><th>过期时间</th><th>操作</th></tr>
+          </thead>
+          <tbody id="files"></tbody>
+        </table>
+      </div>
+    </section>
 
-    <dialog id="share-dialog">
-      <form id="share-form">
-        <label>链接有效期(秒)<input type="number" id="share-expiry" min="0"></label>
-        <label>下载次数<input type="number" id="share-max" min="1"></label>
-        <button type="submit">创建分享</button>
-        <button type="button" id="share-close">关闭</button>
+    <dialog id="share-dialog" class="dialog">
+      <h2 class="dialog-title">分享</h2>
+      <form id="share-form" class="share-form">
+        <label class="field">链接有效期(秒)<input type="number" id="share-expiry" min="0"></label>
+        <label class="field">下载次数<input type="number" id="share-max" min="1"></label>
+        <div class="button-row">
+          <button type="submit" class="btn btn-primary">创建分享</button>
+          <button type="button" id="share-close" class="btn">关闭</button>
+        </div>
       </form>
       <p id="share-error" class="error"></p>
-      <ul id="shares"></ul>
+      <ul id="shares" class="share-list"></ul>
     </dialog>
   </section>
 </main>
