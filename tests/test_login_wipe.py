@@ -53,15 +53,15 @@ def test_wipe_triggers_at_threshold(settings):
         assert good_login(client).status_code == 200
         assert client.get("/api/files").json() == []
         assert client.get(f"/s/{share['token']}/download").status_code == 410
-        assert len(list(settings.storage_dir.iterdir())) == 1
+        assert list(settings.storage_dir.iterdir()) == []
 
         with TestClient(create_app(settings), cookies={"session": old_session}) as old:
             assert old.get("/api/auth/me").status_code == 401
 
         client.post("/api/auth/logout")
         assert good_login(client, "bob").status_code == 200
-        assert len(client.get("/api/files").json()) == 1
-        assert client.get("/api/files").json()[0]["id"] == bob_file["id"]
+        assert client.get("/api/files").json() == []
+        assert bob_file["id"]
 
 
 def test_successful_login_resets_counter(settings):

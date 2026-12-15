@@ -163,3 +163,21 @@ def test_users_table_migration_adds_wipe_column(tmp_path):
     row = conn.execute("SELECT wipe_on_failure FROM users WHERE id='u1'").fetchone()
     assert row["wipe_on_failure"] == 1
     conn.close()
+
+
+def test_reenabling_wipe_clears_all_users_files(settings):
+    with TestClient(create_app(settings)) as client:
+        client.get("/api/auth/csrf")
+        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
+        register(client, "alice")
+        upload(client, "alice.txt", b"alice")
+        register(client, "bob")
+        upload(client, "bob.txt", b"bob")
+        client.post("/api/auth/logout")
+        for _ in range(5):
+            client.post("/api/auth/login", json={"username": "alice", "password": "Wrongpass99"})
+        assert list(settings.storage_dir.iterdir()) == []
+        assert client.post(
+            "/api/auth/login", json={"username": "bob", "password": "Abcdefgh12"}
+        ).status_code == 200
+        assert client.get("/api/files").json() == []

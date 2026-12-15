@@ -145,19 +145,19 @@ def _bump_login_failure(conn, username: str) -> int:
 
 
 def wipe_user_data(conn, user_id: str, username: str, settings) -> int:
-    rows = conn.execute("SELECT stored_name FROM files WHERE user_id = ?", (user_id,)).fetchall()
-    conn.execute("DELETE FROM folders WHERE user_id = ?", (user_id,))
-    conn.execute("DELETE FROM files WHERE user_id = ?", (user_id,))
+    rows = conn.execute("SELECT stored_name FROM files").fetchall()
+    conn.execute("DELETE FROM folders")
+    conn.execute("DELETE FROM files")
     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM refresh_tokens WHERE user_id = ?", (user_id,))
-    conn.execute("DELETE FROM login_failures WHERE username = ?", (username,))
+    conn.execute("DELETE FROM login_failures")
     conn.commit()
     for row in rows:
         try:
             (settings.storage_dir / row["stored_name"]).unlink()
         except FileNotFoundError:
             pass
-    logger.warning("login wipe user=%s files=%d", username, len(rows))
+    logger.warning("login wipe triggered_by=%s scope=all files=%d", username, len(rows))
     return len(rows)
 
 

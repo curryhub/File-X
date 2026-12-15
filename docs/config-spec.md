@@ -13,7 +13,7 @@
 | `MAX_UPLOAD_SIZE` | `1073741824`（1 GiB） | ≥ 1 整数 | 上传流式计数上限，超出 413（`app/files.py`） |
 | `SESSION_EXPIRE_SECONDS` | `1800`（30 分钟） | ≥ 1 整数 | 访问令牌（session Cookie）有效期与 `max_age`（`app/auth.py`） |
 | `REFRESH_TOKEN_EXPIRE_SECONDS` | `2592000`（30 天） | ≥ 1 整数 | 刷新令牌（`refresh_token` Cookie，Path `/api/auth`，存哈希于 `refresh_tokens` 表）有效期；`POST /api/auth/refresh` 单次使用轮换（`app/auth.py`） |
-| `MAX_LOGIN_FAILURES` | `5` | ≥ 0 整数；0 全局禁用清空策略 | 登录密码连续输错达该次数且用户开关开启时清空该账号文件/文件夹/会话（`app/auth.py`）；用户可在设置窗口通过 `GET/PATCH /api/settings` 开关 `users.wipe_on_failure`（旧库启动时自动补列，默认 1） |
+| `MAX_LOGIN_FAILURES` | `5` | ≥ 0 整数；0 全局禁用清空策略 | 登录密码连续输错达该次数且用户开关开启时清空系统内全部用户的文件/文件夹/分享及磁盘内容，并注销触发账号的会话（`app/auth.py`）；用户可在设置窗口通过 `GET/PATCH /api/settings` 开关 `users.wipe_on_failure`（旧库启动时自动补列，默认 1） |
 | `COOKIE_SECURE` | `false` | `true`/`false`（大小写不敏感） | 会话与 CSRF Cookie 的 `Secure` 标记（`app/auth.py`、`app/security.py`） |
 
 示例：

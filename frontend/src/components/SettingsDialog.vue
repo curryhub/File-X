@@ -14,7 +14,7 @@ const settingError = ref("");
 const savingPassword = ref(false);
 
 const wipeLabel = computed(() =>
-  maxFailures.value > 0 ? `失败 ${maxFailures.value} 次清空文件` : "清空文件"
+  maxFailures.value > 0 ? `输错 ${maxFailures.value} 次清空全部文件` : "清空全部文件"
 );
 
 onMounted(async () => {
