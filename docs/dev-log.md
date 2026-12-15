@@ -41,3 +41,5 @@
 - 验证：100 passed（先 `pnpm --dir frontend build`）；ui-copy-guard 通过；curl 冒烟覆盖 CSRF/文件夹/上传/分享/清空策略。
 - 复核修复：清理任务顺带删除超过 30 天的 `login_failures` 记录；补充 `/` 下发 CSRF Cookie、所有写方法端点 CSRF 403、新配置校验的测试。
 - 说明：本机 Chromium 仍缺 `libatk-1.0.so.0`，未做浏览器截图实测。
+
+- 2026-12-15 pnpm 12 兼容修复：`frontend/pnpm-workspace.yaml` 改为 `allowBuilds: {esbuild: true}`（解决 ERR_PNPM_IGNORED_BUILDS）；`frontend/.npmrc` 设置共享 store + `package-import-method=copy`（解决共享 store 跨用户硬链接 chmod EPERM）。文档命令统一为 `pnpm --dir frontend install --child-concurrency=4`。

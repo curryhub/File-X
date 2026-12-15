@@ -3,7 +3,7 @@
 ## 命令
 
 ```bash
-pnpm --dir frontend --store-dir /opt/kdev/cache/pnpm install --child-concurrency=4   # 首次
+pnpm --dir frontend install --child-concurrency=4   # 首次
 pnpm --dir frontend build
 /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q
 ```

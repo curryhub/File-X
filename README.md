@@ -11,7 +11,7 @@ uv pip install --python /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python \
   fastapi uvicorn python-multipart pytest httpx
 
 # 前端构建（产物到 app/static/dist，不入库）
-pnpm --dir frontend --store-dir /opt/kdev/cache/pnpm install --child-concurrency=4
+pnpm --dir frontend install --child-concurrency=4
 pnpm --dir frontend build
 
 # 运行

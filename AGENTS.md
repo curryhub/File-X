@@ -2,7 +2,7 @@
 
 - 本机规则见 `/home/wenhu.shan/.kimi-code/AGENTS.md`。
 - 后端虚拟环境：`/opt/kdev/agents/wenhu.shan/venvs/file-x`。
-- 前端：`frontend/`（Vue 3 + Vite），依赖安装用 `pnpm --dir frontend --store-dir /opt/kdev/cache/pnpm install --child-concurrency=4`，构建 `pnpm --dir frontend build`（输出 `app/static/dist/`，不入库）。
+- 前端：`frontend/`（Vue 3 + Vite），依赖安装用 `pnpm --dir frontend install --child-concurrency=4`，构建 `pnpm --dir frontend build`（输出 `app/static/dist/`，不入库）。
 - 测试：先构建前端，再 `/opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m pytest -q`。
 - 运行：`/opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m app.main`（默认绑定 `127.0.0.1:8000`）。
 - 清理：`/opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python -m app.cleanup`。
