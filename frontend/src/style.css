@@ -677,6 +677,18 @@ td:last-child .btn:last-child {
   gap: 0.5rem;
 }
 
+.folder-actions .btn {
+  min-height: 36px;
+  padding: 0.3rem 0.8rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.folder-actions .btn svg {
+  width: 16px;
+  height: 16px;
+}
+
 .breadcrumbs {
   display: flex;
   flex-wrap: wrap;

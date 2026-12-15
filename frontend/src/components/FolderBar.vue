@@ -42,14 +42,6 @@ async function createFolder() {
 <template>
   <div class="folder-bar">
     <div class="folder-head">
-      <nav class="breadcrumbs" aria-label="路径">
-        <button type="button" class="link-btn" @click="$emit('root')">文件</button>
-        <template v-for="(crumb, index) in breadcrumbs" :key="crumb.id">
-          <span class="crumb-sep">/</span>
-          <span v-if="index === breadcrumbs.length - 1" class="crumb-current">{{ crumb.name }}</span>
-          <button v-else type="button" class="link-btn" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
-        </template>
-      </nav>
       <div class="folder-actions">
         <slot name="actions" />
         <button type="button" class="btn" @click="openCreate">
@@ -60,6 +52,14 @@ async function createFolder() {
           新建文件夹
         </button>
       </div>
+      <nav class="breadcrumbs" aria-label="路径">
+        <button type="button" class="link-btn" @click="$emit('root')">根目录</button>
+        <template v-for="(crumb, index) in breadcrumbs" :key="crumb.id">
+          <span class="crumb-sep">/</span>
+          <span v-if="index === breadcrumbs.length - 1" class="crumb-current">{{ crumb.name }}</span>
+          <button v-else type="button" class="link-btn" @click="$emit('open', crumb.id)">{{ crumb.name }}</button>
+        </template>
+      </nav>
     </div>
 
     <dialog ref="dialogEl" class="dialog dialog-small">
