@@ -103,3 +103,5 @@
   - 运维：`scripts/backup.sh`、`scripts/restore.sh`、`deploy/file-x.service`（systemd --user 示例）与部署文档；API 文档使用内置 `/docs`。159 项测试通过。
 
 - 2026-12-15 搜索框移到上传文件/新建文件夹同行右侧，缩短搜索框，搜索按钮改为放大镜图标按钮。
+
+- 2026-12-15 移除搜索按钮，搜索框回车直接搜索。

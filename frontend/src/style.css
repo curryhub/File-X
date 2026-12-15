@@ -1216,17 +1216,6 @@ tbody tr:focus-within .action-cell .btn-icon,
   border-color: var(--border);
 }
 
-.search-btn {
-  width: 36px;
-  min-height: 36px;
-  border-radius: 8px;
-  border-color: var(--border);
-}
-
-.search-btn svg {
-  width: 16px;
-  height: 16px;
-}
 
 .pager {
   display: flex;
