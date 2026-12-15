@@ -11,6 +11,7 @@ def settings(tmp_path):
             "DATA_DIR": str(tmp_path / "data"),
             "STORAGE_DIR": str(tmp_path / "files"),
             "DEFAULT_EXPIRE_SECONDS": "0",
+            "REQUIRE_ACTIVATION_CODE": "false",
         }
     )
 

@@ -1,11 +1,76 @@
 import os
+import secrets
+import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field, field_validator
 
-from app.auth import require_admin
-from app.db import get_db
+from app.auth import Username, _check_password_strength, hash_password, require_admin
+from app.db import get_db, utcnow
 
 router = APIRouter(prefix="/api/admin")
+
+
+class AdminUserCreate(BaseModel):
+    username: Username
+    password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        return _check_password_strength(value)
+
+
+@router.post("/users", status_code=201)
+def create_user(body: AdminUserCreate, admin=Depends(require_admin), conn=Depends(get_db)):
+    user_id = secrets.token_urlsafe(16)
+    now = utcnow()
+    try:
+        conn.execute(
+            "INSERT INTO users(id, username, password_hash, created_at, is_admin)"
+            " VALUES (?,?,?,?, 0)",
+            (user_id, body.username, hash_password(body.password), now),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        raise HTTPException(status_code=409, detail="username taken") from None
+    return {
+        "id": user_id,
+        "username": body.username,
+        "is_admin": False,
+        "created_at": now,
+    }
+
+
+@router.post("/activation-codes", status_code=201)
+def create_activation_code(admin=Depends(require_admin), conn=Depends(get_db)):
+    code = secrets.token_urlsafe(12)
+    now = utcnow()
+    conn.execute(
+        "INSERT INTO activation_codes(code, created_by, created_at) VALUES (?,?,?)",
+        (code, admin["id"], now),
+    )
+    conn.commit()
+    return {"code": code, "created_at": now}
+
+
+@router.get("/activation-codes")
+def list_activation_codes(admin=Depends(require_admin), conn=Depends(get_db)):
+    rows = conn.execute(
+        "SELECT ac.code, ac.created_at, ac.used_at, u.username AS used_by_username"
+        " FROM activation_codes ac LEFT JOIN users u ON u.id = ac.used_by"
+        " ORDER BY ac.created_at DESC, ac.code"
+    ).fetchall()
+    return [
+        {
+            "code": row["code"],
+            "created_at": row["created_at"],
+            "used": row["used_at"] is not None,
+            "used_by": row["used_by_username"],
+        }
+        for row in rows
+    ]
 
 
 @router.get("/users")

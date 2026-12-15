@@ -25,6 +25,8 @@ def test_static_assets(client):
     assert "修改用户名" in js.text
     assert "用户管理" in js.text
     assert "存储空间" in js.text
+    assert "创建账号" in js.text
+    assert "生成激活码" in js.text
     assert "文件管理" not in js.text
     assert "清空全部文件" in js.text
     assert 'aria-label="设置"' in js.text or "设置" in js.text

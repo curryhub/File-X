@@ -56,6 +56,14 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     revoked_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
+CREATE TABLE IF NOT EXISTS activation_codes (
+    code TEXT PRIMARY KEY,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL,
+    used_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_activation_codes_created ON activation_codes(created_at);
 CREATE TABLE IF NOT EXISTS login_failures (
     username TEXT PRIMARY KEY,
     failed_count INTEGER NOT NULL,

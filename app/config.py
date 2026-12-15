@@ -17,6 +17,7 @@ class Settings:
     max_login_failures: int = 5
     cookie_secure: bool = False
     refresh_token_expire_seconds: int = 2592000
+    require_activation_code: bool = True
 
 
 def _int_env(env: Mapping[str, str], key: str, default: int, *, minimum: int, maximum: int | None = None) -> int:
@@ -61,6 +62,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     )
     max_login_failures = _int_env(env, "MAX_LOGIN_FAILURES", 5, minimum=0)
     cookie_secure = _bool_env(env, "COOKIE_SECURE", False)
+    require_activation_code = _bool_env(env, "REQUIRE_ACTIVATION_CODE", True)
 
     data_dir.mkdir(parents=True, exist_ok=True)
     storage_dir.mkdir(parents=True, exist_ok=True)
@@ -79,4 +81,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         max_login_failures=max_login_failures,
         cookie_secure=cookie_secure,
         refresh_token_expire_seconds=refresh_token_expire_seconds,
+        require_activation_code=require_activation_code,
     )

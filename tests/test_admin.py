@@ -118,7 +118,13 @@ def test_admin_deletes_user_and_all_data(client, settings):
 
 
 def test_migration_adds_is_admin_column(tmp_path):
-    settings = load_settings({"DATA_DIR": str(tmp_path / "d"), "STORAGE_DIR": str(tmp_path / "f")})
+    settings = load_settings(
+        {
+            "DATA_DIR": str(tmp_path / "d"),
+            "STORAGE_DIR": str(tmp_path / "f"),
+            "REQUIRE_ACTIVATION_CODE": "false",
+        }
+    )
     conn = sqlite3.connect(settings.data_dir / "file-x.db")
     conn.executescript(
         """

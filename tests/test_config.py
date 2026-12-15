@@ -44,6 +44,7 @@ def test_storage_dir_defaults_under_data_dir(tmp_path):
         ("MAX_LOGIN_FAILURES", "-1"),
         ("MAX_LOGIN_FAILURES", "abc"),
         ("COOKIE_SECURE", "maybe"),
+        ("REQUIRE_ACTIVATION_CODE", "maybe"),
     ],
 )
 def test_invalid_values_raise(tmp_path, key, value):
@@ -57,3 +58,9 @@ def test_cookie_secure_parsing(tmp_path):
     assert load_settings({**env, "COOKIE_SECURE": "TRUE"}).cookie_secure is True
     assert load_settings({**env, "COOKIE_SECURE": "False"}).cookie_secure is False
     assert load_settings(env).max_login_failures == 5
+
+
+def test_require_activation_code_default_and_toggle(tmp_path):
+    env = {"DATA_DIR": str(tmp_path / "d")}
+    assert load_settings(env).require_activation_code is True
+    assert load_settings({**env, "REQUIRE_ACTIVATION_CODE": "false"}).require_activation_code is False

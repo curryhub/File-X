@@ -35,6 +35,7 @@ def _check_password_strength(value: str) -> str:
 class RegisterRequest(BaseModel):
     username: Username
     password: str = Field(min_length=10, max_length=128)
+    activation_code: str | None = Field(default=None, max_length=128)
 
     @field_validator("password")
     @classmethod
@@ -213,18 +214,48 @@ def csrf_token(request: Request):
     return response
 
 
+@router.get("/registration-info")
+def registration_info(request: Request, conn=Depends(get_db)):
+    count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    return {
+        "needs_activation_code": bool(
+            count > 0 and request.app.state.settings.require_activation_code
+        )
+    }
+
+
 @router.post("/register", status_code=201)
 def register(body: RegisterRequest, request: Request, response: Response, conn=Depends(get_db)):
+    settings = request.app.state.settings
     user_id = secrets.token_urlsafe(16)
+    now = utcnow()
+    conn.execute("BEGIN IMMEDIATE")
     try:
+        count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         conn.execute(
             "INSERT INTO users(id, username, password_hash, created_at, is_admin)"
-            " VALUES (?,?,?,?, CASE WHEN (SELECT COUNT(*) FROM users) = 0 THEN 1 ELSE 0 END)",
-            (user_id, body.username, hash_password(body.password), utcnow()),
+            " VALUES (?,?,?,?, CASE WHEN ? = 0 THEN 1 ELSE 0 END)",
+            (user_id, body.username, hash_password(body.password), now, count),
         )
+        needs_code = count > 0 and settings.require_activation_code
+        if needs_code:
+            code = (body.activation_code or "").strip()
+            if not code:
+                raise HTTPException(status_code=400, detail="activation code required")
+            cur = conn.execute(
+                "UPDATE activation_codes SET used_by = ?, used_at = ?"
+                " WHERE code = ? AND used_by IS NULL",
+                (user_id, now, code),
+            )
+            if cur.rowcount != 1:
+                raise HTTPException(status_code=400, detail="invalid activation code")
         conn.commit()
     except sqlite3.IntegrityError:
+        conn.rollback()
         raise HTTPException(status_code=409, detail="username taken") from None
+    except Exception:
+        conn.rollback()
+        raise
     conn.execute("DELETE FROM login_failures WHERE username = ?", (body.username,))
     conn.commit()
     _issue_tokens(conn, request, response, user_id)
