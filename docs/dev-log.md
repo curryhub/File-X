@@ -88,3 +88,5 @@
 - 2026-12-15 设置窗口新增“修改用户名”：`POST /api/auth/change-username`（用户名规则同注册，重名 409），更新后清理相关登录失败计数并立即刷新顶栏用户名。140 项测试通过。
 
 - 2026-12-15 管理员创建账号与激活码：管理员用户管理支持直接创建账号（`POST /api/admin/users`）与生成/查看激活码（`POST/GET /api/admin/activation-codes`）；非首个注册用户必须提供未使用的激活码（`GET /api/auth/registration-info` 告知前端，注册失败回滚不消耗激活码，激活码记录使用人）；新增 `REQUIRE_ACTIVATION_CODE` 开关（默认 true）。147 项测试通过（新增 `tests/test_activation.py`）。
+
+- 2026-12-15 将管理员入口的名称由“管理”改为“后台管理”（顶栏按钮 tooltip/aria-label 与管理弹窗标题）。

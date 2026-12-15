@@ -17,8 +17,8 @@ defineEmits(["logout", "open-settings", "open-admin"]);
         v-if="isAdmin"
         type="button"
         class="btn btn-icon"
-        aria-label="管理"
-        title="管理"
+        aria-label="后台管理"
+        title="后台管理"
         @click="$emit('open-admin')"
       >
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

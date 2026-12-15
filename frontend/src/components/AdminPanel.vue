@@ -83,7 +83,7 @@ async function deleteUser(user) {
 
 <template>
   <dialog ref="dialogEl" class="dialog dialog-large" @close="$emit('close')">
-    <h2 class="dialog-title">管理</h2>
+    <h2 class="dialog-title">后台管理</h2>
     <p class="error">{{ error }}</p>
 
     <section class="admin-section">
