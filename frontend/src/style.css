@@ -428,7 +428,13 @@ th:nth-child(6) {
 }
 
 th:nth-child(7) {
-  width: 188px;
+  width: 200px;
+}
+
+td.action-cell {
+  padding-inline: 0.5rem;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 thead {
@@ -572,7 +578,20 @@ td:last-child {
   margin-inline-end: 0.25rem;
   border-color: transparent;
   background: transparent;
-  transition: background-color 0.15s ease;
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+tbody tr:hover .action-cell .btn-icon,
+tbody tr:focus-within .action-cell .btn-icon,
+.action-cell .btn-icon:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .action-cell .btn-icon {
+    opacity: 1;
+  }
 }
 
 .action-cell .btn-icon:hover {
