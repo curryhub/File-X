@@ -57,7 +57,10 @@ const rows = computed(() => {
 });
 
 const selectedSet = computed(() => new Set(props.selectedIds));
-const allIds = computed(() => props.files.map((file) => file.id));
+const allIds = computed(() => [
+  ...props.folders.map((folder) => folder.id),
+  ...props.files.map((file) => file.id),
+]);
 const allSelected = computed(
   () => allIds.value.length > 0 && allIds.value.every((id) => selectedSet.value.has(id))
 );
@@ -157,7 +160,6 @@ async function deleteFile(file) {
         <tr v-for="row in rows" :key="`${row.type}:${row.id}`">
           <td class="check-cell">
             <input
-              v-if="row.type === 'file'"
               type="checkbox"
               class="row-check"
               :checked="selectedSet.has(row.id)"

@@ -73,7 +73,7 @@ export async function uploadFile(file, { expiresInSeconds, folderId, onProgress 
 }
 
 
-export async function downloadBatch(ids) {
+export async function downloadBatch(ids, folderIds = []) {
   await ensureCsrf();
   const res = await fetch("/api/files/batch/download", {
     method: "POST",
@@ -82,7 +82,7 @@ export async function downloadBatch(ids) {
       "Content-Type": "application/json",
       "X-CSRF-Token": getCookie("csrf_token"),
     },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, folder_ids: folderIds }),
   });
   if (!res.ok) return res.status;
   const blob = await res.blob();

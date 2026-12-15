@@ -16,7 +16,7 @@ const breadcrumbs = ref([]);
 const folders = ref([]);
 const files = ref([]);
 const shareFile = ref(null);
-const moveFiles = ref([]);
+const moveTargets = ref({ files: [], folders: [] });
 const selectedIds = ref([]);
 const settingsOpen = ref(false);
 
@@ -65,25 +65,38 @@ async function logout() {
   await api("/api/auth/logout", { method: "POST" });
   user.value = null;
   shareFile.value = null;
-  moveFiles.value = [];
+  moveTargets.value = { files: [], folders: [] };
   selectedIds.value = [];
 }
 
+function selectedSplit() {
+  const fileIds = files.value.filter((f) => selectedIds.value.includes(f.id)).map((f) => f.id);
+  const folderIds = folders.value.filter((f) => selectedIds.value.includes(f.id)).map((f) => f.id);
+  return { fileIds, folderIds };
+}
+
 async function downloadSelected() {
-  const status = await downloadBatch(selectedIds.value);
+  const { fileIds, folderIds } = selectedSplit();
+  const status = await downloadBatch(fileIds, folderIds);
   if (status === 401) user.value = null;
 }
 
 function moveSelected() {
-  moveFiles.value = files.value.filter((f) => selectedIds.value.includes(f.id));
+  const { fileIds, folderIds } = selectedSplit();
+  moveTargets.value = {
+    files: files.value.filter((f) => fileIds.includes(f.id)),
+    folders: folders.value.filter((f) => folderIds.includes(f.id)),
+  };
 }
 
 async function deleteSelected() {
-  if (!selectedIds.value.length) return;
-  if (!confirm(`删除选中的 ${selectedIds.value.length} 个文件?`)) return;
+  const { fileIds, folderIds } = selectedSplit();
+  const total = fileIds.length + folderIds.length;
+  if (!total) return;
+  if (!confirm(`删除选中的 ${total} 项?`)) return;
   const { res } = await api("/api/files/batch/delete", {
     method: "POST",
-    json: { ids: selectedIds.value },
+    json: { ids: fileIds, folder_ids: folderIds },
   });
   if (res.status === 200) await loadFolder(currentFolderId.value);
   else if (res.status === 401) user.value = null;
@@ -140,7 +153,7 @@ onMounted(refresh);
           :files="files"
           @open="loadFolder"
           @share="shareFile = $event"
-          @move="moveFiles = [$event]"
+          @move="moveTargets = { files: [$event], folders: [] }"
           @deleted="loadFolder(currentFolderId)"
           @unauthorized="user = null"
         />
@@ -153,11 +166,12 @@ onMounted(refresh);
         @updated="reloadAfterShare"
       />
       <MoveDialog
-        v-if="moveFiles.length"
-        :key="moveFiles.map((f) => f.id).join(',')"
-        :files="moveFiles"
-        @close="moveFiles = []"
-        @moved="moveFiles = []; loadFolder(currentFolderId)"
+        v-if="moveTargets.files.length || moveTargets.folders.length"
+        :key="[...moveTargets.files, ...moveTargets.folders].map((item) => item.id).join(',')"
+        :files="moveTargets.files"
+        :folders="moveTargets.folders"
+        @close="moveTargets = { files: [], folders: [] }"
+        @moved="moveTargets = { files: [], folders: [] }; loadFolder(currentFolderId)"
       />
       <SettingsDialog v-if="settingsOpen" @close="settingsOpen = false" />
     </section>

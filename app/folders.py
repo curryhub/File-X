@@ -7,10 +7,9 @@ from pydantic import BaseModel
 
 from app.auth import get_current_user
 from app.db import get_db, utcnow
-from app.files import _serialize_file
+from app.files import MAX_FOLDER_DEPTH, _serialize_file
 
 MAX_FOLDER_NAME = 100
-MAX_FOLDER_DEPTH = 20
 
 router = APIRouter(prefix="/api/folders")
 
