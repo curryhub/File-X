@@ -18,7 +18,7 @@ pnpm --dir frontend build
 | `tests/test_db.py` | 表结构、外键级联、WAL |
 | `tests/test_auth.py` | 注册/登录/登出/me、重复用户名、错误密码、非法用户名/密码、过期会话 |
 | `tests/test_security.py` | CSRF 缺失/错误 403、安全响应头、Secure Cookie、登录会话轮换、密码策略、文件名清洗、存储权限 |
-| `tests/test_login_wipe.py` | 输错 N 次清空该账号文件/文件夹/分享/会话、账号保留、计数重置、N=0 禁用、未知用户隔离 |
+| `tests/test_login_wipe.py` | 输错 N 次清空全部用户的文件/文件夹/分享/磁盘内容并注销触发账号会话、账号保留、计数重置、N=0 禁用、未知用户隔离 |
 | `tests/test_settings.py` | 用户设置读/改与校验、关闭开关阻止清空、重新开启生效、修改密码（校验当前密码/强度/会话轮换/旧密码失效/重置失败计数）、users 表迁移 |
 | `tests/test_files.py` | 上传/列表/下载/删除、用户隔离、过期、同名文件、特殊文件名、超限上传、DB 失败清理 |
 | `tests/test_shares.py` | 分享创建/公开页/下载、次数上限、链接过期、取消、文件过期、并发计数、HTML 转义 |
