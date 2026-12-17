@@ -57,9 +57,29 @@ docker run -d --name file-x \
 
 ```bash
 docker run --rm \
-  -v deploy_file-x-data:/data:ro \
+  -v docker_file-x-data:/data:ro \
   -v "$PWD:/backup" \
   alpine:3.20 tar -czf /backup/file-x-$(date +%Y%m%d-%H%M%S).tar.gz -C /data .
 ```
 
-恢复前先 `docker compose down`，解压到卷后再 `docker compose up -d`。命名卷前缀默认是 compose 目录名 `deploy`，可用 `docker volume ls` 确认实际名称。
+恢复前先 `docker compose down`，解压到卷后再 `docker compose up -d`。命名卷前缀默认是 compose 文件所在目录名 `docker`，实际名称可用 `docker volume ls` 确认。
+
+## 更新版本
+
+```bash
+cd deploy/docker
+docker compose up -d --build
+```
+
+镜像构建包含前端构建（Node 阶段），无需本地预先 `pnpm build`；数据在命名卷 `file-x-data` 中，重建容器不受影响。
+
+## 卸载
+
+```bash
+cd deploy/docker
+docker compose down                  # 停止并移除容器，数据卷保留
+docker compose down --volumes        # 连同数据卷一起删除（不可恢复）
+docker rmi file-x:latest             # 可选：删除镜像
+```
+
+`down` 不会删除命名卷 `docker_file-x-data`；确认实际卷名用 `docker volume ls`。

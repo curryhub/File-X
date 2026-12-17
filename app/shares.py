@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from app.audit import log_action
 from app.auth import get_current_user, hash_password, verify_password
 from app.db import get_db, utcnow
+from app.files import attachment_disposition
 
 STATE_TEXTS = {
     "not_found": "链接不存在",
@@ -54,10 +55,77 @@ def _resolve(conn, token: str, now: int):
     return share, file, None
 
 
+def _format_size(size) -> str:
+    value = float(size)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if value < 1024 or unit == "TB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+
+
+_LOGO_SVG = (
+    "<svg viewBox=\"0 0 96 96\" width=\"24\" height=\"24\" role=\"img\" aria-label=\"File X\">"
+    "<rect width=\"96\" height=\"96\" rx=\"22\" fill=\"#000000\"/>"
+    "<path d=\"M25 20h18l28 56H53z\" fill=\"#ffffff\"/>"
+    "<path d=\"M58 20h11L37 76H26z\" fill=\"#ffffff\"/></svg>"
+)
+
+_FILE_ICON_SVG = (
+    "<svg viewBox=\"0 0 24 24\" width=\"28\" height=\"28\" fill=\"none\" stroke=\"currentColor\""
+    " stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">"
+    "<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/>"
+    "<path d=\"M14 3v5h5\"/></svg>"
+)
+
+_DOWNLOAD_ICON_SVG = (
+    "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\""
+    " stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">"
+    "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>"
+    "<path d=\"M7 10l5 5 5-5\"/><path d=\"M12 15V3\"/></svg>"
+)
+
+_ALERT_ICON_SVG = (
+    "<svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\""
+    " stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">"
+    "<path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"/>"
+    "<path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg>"
+)
+
+_ALERT_ICON_SM_SVG = (
+    "<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\""
+    " stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">"
+    "<path d=\"M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z\"/>"
+    "<path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg>"
+)
+
+
+def _page(title: str, body: str, status_code: int = 200) -> HTMLResponse:
+    brand = f"<p class=\"brand\">{_LOGO_SVG}<span>File X</span></p>"
+    html_doc = (
+        "<!doctype html><html lang=\"zh\"><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<meta name=\"robots\" content=\"noindex\">"
+        "<link rel=\"icon\" href=\"/static/favicon.svg\" type=\"image/svg+xml\">"
+        "<link rel=\"stylesheet\" href=\"/static/share.css\">"
+        f"<title>{title}</title>"
+        f"<main class=\"card\">{brand}{body}</main>"
+    )
+    return HTMLResponse(html_doc, status_code=status_code)
+
+
 def _error_page(state: str) -> HTMLResponse:
     text = html.escape(STATE_TEXTS[state])
-    body = f"<!doctype html><html lang=\"zh\"><meta charset=\"utf-8\"><title>{text}</title><body><p>{text}</p></body></html>"
-    return HTMLResponse(body, status_code=410)
+    body = f"<div class=\"icon-badge\">{_ALERT_ICON_SVG}</div><h1 class=\"title\">{text}</h1>"
+    return _page(text, body, status_code=410)
+
+
+def _password_form(token_escaped: str, autofocus: bool = False) -> str:
+    focus = " autofocus" if autofocus else ""
+    return (
+        f"<form method=\"post\" action=\"/s/{token_escaped}/download\">"
+        f"<label class=\"field\">访问密码 <input type=\"password\" name=\"password\" required{focus}></label>"
+        f"<button type=\"submit\" class=\"btn\">{_DOWNLOAD_ICON_SVG}下载</button></form>"
+    )
 
 
 router = APIRouter()
@@ -121,7 +189,7 @@ def _countdown_html(share) -> str:
     if share["expires_at"] is None:
         return ""
     return (
-        f"<p>剩余时间: <span id=\"share-countdown\" data-expires=\"{share['expires_at']}\"></span></p>"
+        f"<p class=\"countdown\">剩余时间: <span id=\"share-countdown\" data-expires=\"{share['expires_at']}\"></span></p>"
         "<script src=\"/static/share-countdown.js\" defer></script>"
     )
 
@@ -134,22 +202,19 @@ def share_page(token: str, conn=Depends(get_db)):
         return _error_page(state)
     name = html.escape(file["original_name"])
     token_escaped = html.escape(token)
+    meta = _format_size(file["size"])
+    if share["max_downloads"] is not None:
+        meta += f" · 已下载 {share['download_count']}/{share['max_downloads']} 次"
     if share["password_hash"]:
-        action = (
-            f"<form method=\"post\" action=\"/s/{token_escaped}/download\">"
-            "<label>访问密码 <input type=\"password\" name=\"password\" required></label>"
-            "<button type=\"submit\">下载</button></form>"
-        )
+        action = _password_form(token_escaped)
     else:
-        action = f"<a href=\"/s/{token_escaped}/download\">下载</a>"
+        action = f"<a class=\"btn\" href=\"/s/{token_escaped}/download\">{_DOWNLOAD_ICON_SVG}下载</a>"
     body = (
-        "<!doctype html><html lang=\"zh\"><meta charset=\"utf-8\">"
-        f"<title>{name}</title><body>"
-        f"<h1>{name}</h1><p>{file['size']} B</p>"
+        f"<div class=\"file\"><span class=\"file-icon\">{_FILE_ICON_SVG}</span>"
+        f"<h1 class=\"file-name\">{name}</h1><p class=\"file-meta\">{meta}</p></div>"
         f"{action}{_countdown_html(share)}"
-        "</body></html>"
     )
-    return HTMLResponse(body)
+    return _page(name, body)
 
 
 def _serve_share(share, file, request, conn):
@@ -168,7 +233,7 @@ def _serve_share(share, file, request, conn):
     return FileResponse(
         path,
         media_type=file["content_type"] or "application/octet-stream",
-        filename=file["original_name"],
+        headers={"Content-Disposition": attachment_disposition(file["original_name"])},
     )
 
 
@@ -198,11 +263,8 @@ def share_download_with_password(
         name = html.escape(file["original_name"])
         token_escaped = html.escape(token)
         body = (
-            "<!doctype html><html lang=\"zh\"><meta charset=\"utf-8\">"
-            f"<title>{name}</title><body><p>访问密码错误</p>"
-            f"<form method=\"post\" action=\"/s/{token_escaped}/download\">"
-            "<label>访问密码 <input type=\"password\" name=\"password\" required></label>"
-            "<button type=\"submit\">下载</button></form></body></html>"
+            f"<p class=\"alert\" role=\"alert\">{_ALERT_ICON_SM_SVG}访问密码错误</p>"
+            f"{_password_form(token_escaped, autofocus=True)}"
         )
-        return HTMLResponse(body, status_code=403)
+        return _page(name, body, status_code=403)
     return _serve_share(share, file, request, conn)

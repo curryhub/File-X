@@ -148,6 +148,19 @@ def test_special_filename_roundtrip_and_header_safety(client, settings):
     assert decode_filename(header) == raw_name
 
 
+def test_non_ascii_download_header_includes_ascii_fallback(client):
+    register(client)
+    fid = upload(client, "季度报告 v2.pdf", b"data").json()["id"]
+    header = client.get(f"/api/files/{fid}/download").headers["content-disposition"]
+    assert 'filename="v2.pdf"' in header
+    assert decode_filename(header) == "季度报告 v2.pdf"
+
+    fid = upload(client, "报告.pdf", b"data").json()["id"]
+    header = client.get(f"/api/files/{fid}/download").headers["content-disposition"]
+    assert 'filename="download.pdf"' in header
+    assert decode_filename(header) == "报告.pdf"
+
+
 def test_upload_too_large(tmp_path):
     settings = load_settings(
         {

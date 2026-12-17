@@ -23,6 +23,31 @@ docker compose up -d --build
 
 日志由 journald / `docker compose logs` 管理；访问日志中的分享 token 已由应用过滤为 `/s/<redacted>`。
 
+## 更新版本
+
+```bash
+# systemd
+git pull && pnpm --dir frontend install --child-concurrency=4 && pnpm --dir frontend build
+./deploy/systemd/install.sh --user && systemctl --user restart file-x.service
+
+# Docker
+cd deploy/docker && docker compose up -d --build
+```
+
+详细说明见 `systemd/README.md` 与 `docker/README.md` 的"更新版本"一节。
+
+## 卸载
+
+```bash
+# systemd：保留数据与配置；--purge-data / --purge-config 连带删除
+./deploy/systemd/uninstall.sh --user
+
+# Docker：down 保留数据卷；--volumes 连数据卷删除
+cd deploy/docker && docker compose down
+```
+
+详见 `systemd/README.md` 与 `docker/README.md` 的"卸载"一节。
+
 ## 备份与恢复
 
 ```bash

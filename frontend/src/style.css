@@ -801,6 +801,80 @@ tbody tr:focus-within .action-cell .btn-icon,
   font-variant-numeric: tabular-nums;
 }
 
+.cmd-dialog {
+  width: min(92vw, 600px);
+}
+
+.cmd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cmd-head .dialog-title {
+  margin: 0;
+}
+
+.cmd-close {
+  width: 40px;
+  min-height: 40px;
+  color: var(--text-muted);
+}
+
+.cmd-close:hover {
+  color: var(--text);
+}
+
+.cmd-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cmd-item {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.cmd-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cmd-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.cmd-item-head .btn.btn-copied {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
+  color: var(--success);
+}
+
+.cmd-code {
+  display: block;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 @keyframes dialog-in {
   from {
     opacity: 0;
@@ -1048,6 +1122,34 @@ tbody tr:focus-within .action-cell .btn-icon,
   padding: 1rem 1.25rem 1.25rem;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .settings-body {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--border-strong) 70%, transparent) transparent;
+  }
+}
+
+.settings-body::-webkit-scrollbar {
+  width: 12px;
+}
+
+.settings-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.settings-body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  background-clip: padding-box;
+}
+
+.settings-body::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+  background-clip: padding-box;
 }
 
 .settings-card {

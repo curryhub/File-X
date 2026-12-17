@@ -49,6 +49,15 @@ def test_create_share_public_page_and_download(client):
     assert client.get(f"/s/{share['token']}").status_code == 200
 
 
+def test_download_header_includes_ascii_fallback(client):
+    register(client)
+    f = upload(client, "季度报告 v2.pdf")
+    share = create_share(client, f["id"]).json()
+    header = client.get(f"/s/{share['token']}/download").headers["content-disposition"]
+    assert 'filename="v2.pdf"' in header
+    assert "filename*=utf-8''%E5%AD%A3%E5%BA%A6%E6%8A%A5%E5%91%8A%20v2.pdf" in header
+
+
 def test_unlimited_downloads(client):
     register(client)
     f = upload(client)

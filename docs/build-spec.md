@@ -15,7 +15,7 @@ uv pip install --python /opt/kdev/agents/wenhu.shan/venvs/file-x/bin/python \
 
 ## 前端
 
-- Node v22.23.2，pnpm 12.4.2，共享 store `/opt/kdev/cache/pnpm`
+- Node v22.24.0（`/opt/node-v22.24.0-linux-x64`，`/usr/local/bin` 软链）、pnpm 12.4.2（npm -g），共享 store `/opt/kdev/cache/pnpm`
 - `vue@3.5.47`、`vite@7.3.8`、`@vitejs/plugin-vue@6.1.1`
 - 源码在 `frontend/`，`pnpm-lock.yaml` 入库；`node_modules/` 与构建产物 `app/static/dist/` 不入库
 - 项目内 `frontend/.npmrc` 固定 `store-dir=/opt/kdev/cache/pnpm` 与 `package-import-method=copy`（共享 store 文件属主可能是其他用户，硬链接后 chmod 会 EPERM）

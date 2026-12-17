@@ -105,3 +105,11 @@
 - 2026-12-15 搜索框移到上传文件/新建文件夹同行右侧，缩短搜索框，搜索按钮改为放大镜图标按钮。
 
 - 2026-12-15 移除搜索按钮，搜索框回车直接搜索。
+
+- 2026-12-17 分享下载页改版：`/s/{token}` 页面、密码页、密码错误页与 410 状态页统一为与主应用同一套设计语言的自包含卡片样式（内联 CSS、logo/文件/下载/警示图标全部内联 SVG，浅色/深色跟随 `prefers-color-scheme`）；新增 viewport 与 favicon、`noindex`；尺寸改为人类可读格式（KB/MB/GB），设置了下载上限时显示“已下载 n/m 次”；倒计时脚本支持天/小时格式（`N天 HH:MM:SS` / `H:MM:SS`）；密码错误页错误提示样式化并自动聚焦输入框。161 项测试通过。
+
+- 2026-12-17 部署文档更新：修正 `deploy/docker/README.md` 数据卷名前缀（compose 项目名为 `docker`，卷名 `docker_file-x-data`，备份示例与说明同步）；`deploy/systemd/README.md` 与 `deploy/README.md` 新增"更新版本"一节（`install.sh` 仅在前端产物缺失时构建、`enable --now` 不重启已运行服务，更新需手动 `pnpm build` + 重跑安装脚本 + 显式 restart；Docker 路径 `docker compose up -d --build`）。
+
+- 2026-12-17 新增 `deploy/systemd/uninstall.sh`：停止并禁用 `file-x.service`、移除渲染后的 unit 文件并 daemon-reload；默认保留数据/配置/虚拟环境（执行前打印路径），`--purge-config` 删 env 文件，`--purge-data` 删数据/存储目录（TTY 需输入 `yes`，非交互需 `-y`；内置 `/`、`$HOME` 等危险路径拒绝逻辑）；linger 默认保留并提示关闭命令。docker 卸载步骤与顶层/子 README"卸载"一节同步补充。已在隔离目录实测：普通卸载、purge-config、非交互拒绝、`-y` 强制、危险路径守护五个分支。
+
+- 2026-12-17 分享页样式修复与居中改版：根因为全局 CSP `style-src 'self'` 拦截页面内联 `<style>`，导致 `/s/{token}` 实际以浏览器默认样式左对齐呈现；现将分享页样式移至 `frontend/public/share.css`（构建输出 `/static/share.css`，由 `shares.py` 以 `<link rel="stylesheet">` 引用，符合 `style-src 'self'`），页面不再含内联样式。布局改为全居中卡片：品牌行、64px 文件图标、文件名、元信息、下载按钮、倒计时、错误/密码提示全部水平居中，卡片在视口水平与垂直居中；密码表单标签左对齐。161 项测试通过，真实 HTTP 验证 CSP 头与 `share.css` 200、渲染几何断言卡片中心与视口中心重合（浅/深色、密码页、403/410 页）。

@@ -3,10 +3,12 @@ import os
 import shutil
 import sqlite3
 import tempfile
+import unicodedata
 import uuid
 import zipfile
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse
@@ -76,6 +78,17 @@ def sanitize_filename(name: str) -> str:
             suffix = ""
         name = name[: MAX_FILENAME_LENGTH - len(suffix)] + suffix
     return name
+
+
+def attachment_disposition(name: str) -> str:
+    fallback = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    fallback = "".join("_" if ch in '"\\' else ch for ch in fallback if ord(ch) >= 32 and ord(ch) != 127).strip()
+    if not fallback or fallback.startswith("."):
+        fallback = "download" + fallback
+    quoted = quote(name)
+    if quoted == name:
+        return f'attachment; filename="{fallback}"'
+    return f'attachment; filename="{fallback}"; filename*=utf-8\'\'{quoted}'
 
 
 def _owned_folder_or_404(conn, folder_id: str, user_id: str):
@@ -354,7 +367,7 @@ def download_file(file_id: str, request: Request, user=Depends(get_current_user)
     return FileResponse(
         path,
         media_type=row["content_type"] or "application/octet-stream",
-        filename=row["original_name"],
+        headers={"Content-Disposition": attachment_disposition(row["original_name"])},
     )
 
 

@@ -1,12 +1,14 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { api } from "../api";
+import DownloadCommandDialog from "./DownloadCommandDialog.vue";
 
 const props = defineProps({ file: { type: Object, required: true } });
 const emit = defineEmits(["close", "updated"]);
 
 const dialogEl = ref(null);
 const shares = ref([...(props.file.shares || [])]);
+const commandShare = ref(null);
 const expiryMinutes = ref("10");
 const maxDownloads = ref("1");
 const password = ref("");
@@ -91,8 +93,15 @@ async function copyLink(share) {
         <button type="button" class="btn btn-small" @click="copyLink(share)">
           {{ copiedId === share.id ? "已复制" : "复制链接" }}
         </button>
+        <button type="button" class="btn btn-small" @click="commandShare = share">下载命令</button>
         <button type="button" class="btn btn-small btn-danger" @click="revokeShare(share)">取消分享</button>
       </li>
     </ul>
+    <DownloadCommandDialog
+      v-if="commandShare"
+      :key="commandShare.id"
+      :share="commandShare"
+      @close="commandShare = null"
+    />
   </dialog>
 </template>
