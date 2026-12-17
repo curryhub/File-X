@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { api, downloadBatch } from "./api";
+import { currentTheme, setTheme } from "./theme";
 import AuthView from "./components/AuthView.vue";
 import AppHeader from "./components/AppHeader.vue";
 import FolderBar from "./components/FolderBar.vue";
@@ -34,6 +35,12 @@ const searchResults = ref([]);
 const searchPage = ref(1);
 const searchTotal = ref(0);
 const pageSize = 20;
+
+const theme = ref(currentTheme());
+
+function toggleTheme() {
+  theme.value = setTheme(theme.value === "dark" ? "light" : "dark");
+}
 
 async function loadFolder(id = currentFolderId.value) {
   if (id) {
@@ -189,9 +196,11 @@ onMounted(refresh);
       <AppHeader
         :username="user.username"
         :is-admin="user.is_admin"
+        :theme="theme"
         @logout="logout"
         @open-settings="settingsOpen = true"
         @open-admin="adminOpen = true"
+        @toggle-theme="toggleTheme"
       />
       <section class="folder-panel">
         <FolderBar

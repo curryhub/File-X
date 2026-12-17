@@ -75,7 +75,7 @@ pnpm --dir frontend build
 
 ## 部署与运维
 
-- **systemd**：`deploy/systemd/`，`./deploy/systemd/install.sh --user` 或 `sudo ./deploy/systemd/install.sh --system`，详见 `deploy/systemd/README.md`。
+- **systemd**：`./deploy/systemd/build.sh` 打包为单个自包含可执行文件 `deploy/systemd/dist/file-x`（内置运行时与已构建前端，可直接 `./file-x` 运行）；部署用 `./deploy/systemd/install.sh --user` 或 `sudo ./deploy/systemd/install.sh --system`，详见 `deploy/systemd/README.md`。
 - **Docker**：`deploy/docker/`，`cd deploy/docker && cp .env.example .env && docker compose up -d --build`，详见 `deploy/docker/README.md`。
 - **备份/恢复**：`scripts/backup.sh`、`scripts/restore.sh`（恢复前先停服务），详见 `deploy/README.md`。
 - **日志**：由 journald / `docker compose logs` 管理；访问日志中的分享 token 已过滤为 `/s/<redacted>`。

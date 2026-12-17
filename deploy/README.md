@@ -1,17 +1,18 @@
 # 部署
 
-- `systemd/`：systemd 服务单元模板、环境配置示例与安装脚本，见 `systemd/README.md`。
+- `systemd/`：`build.sh` 打包成单个可执行文件 `file-x`（内置运行时与前端），`install.sh` 以 systemd 服务部署，见 `systemd/README.md`。
 - `docker/`：Dockerfile、docker-compose 与 `.env.example`，见 `docker/README.md`。
 
-## systemd --user
+## systemd
 
 ```bash
-./deploy/systemd/install.sh --user
+./deploy/systemd/build.sh                 # 生成 deploy/systemd/dist/file-x（单个可执行文件）
+./deploy/systemd/install.sh --user        # 或 sudo ./deploy/systemd/install.sh --system
 systemctl --user status file-x.service
 journalctl --user -u file-x.service -f
 ```
 
-系统级安装用 `sudo ./deploy/systemd/install.sh --system`。
+目标机不需要安装 Python、Node/pnpm 等任何环境；把 `dist/file-x` 与 `install.sh` 拷过去即可部署。
 
 ## Docker
 
@@ -26,8 +27,9 @@ docker compose up -d --build
 ## 更新版本
 
 ```bash
-# systemd
-git pull && pnpm --dir frontend install --child-concurrency=4 && pnpm --dir frontend build
+# systemd：开发机重新打包，拷贝到目标机执行 install.sh 后重启服务
+pnpm --dir frontend build
+./deploy/systemd/build.sh
 ./deploy/systemd/install.sh --user && systemctl --user restart file-x.service
 
 # Docker
@@ -39,8 +41,9 @@ cd deploy/docker && docker compose up -d --build
 ## 卸载
 
 ```bash
-# systemd：保留数据与配置；--purge-data / --purge-config 连带删除
+# systemd：保留数据与配置；--purge-data / --purge-config 连带删除，--all 完全卸载（配置+数据+程序目录，需 -y）
 ./deploy/systemd/uninstall.sh --user
+./deploy/systemd/uninstall.sh --user --all -y
 
 # Docker：down 保留数据卷；--volumes 连数据卷删除
 cd deploy/docker && docker compose down

@@ -113,3 +113,11 @@
 - 2026-12-17 新增 `deploy/systemd/uninstall.sh`：停止并禁用 `file-x.service`、移除渲染后的 unit 文件并 daemon-reload；默认保留数据/配置/虚拟环境（执行前打印路径），`--purge-config` 删 env 文件，`--purge-data` 删数据/存储目录（TTY 需输入 `yes`，非交互需 `-y`；内置 `/`、`$HOME` 等危险路径拒绝逻辑）；linger 默认保留并提示关闭命令。docker 卸载步骤与顶层/子 README"卸载"一节同步补充。已在隔离目录实测：普通卸载、purge-config、非交互拒绝、`-y` 强制、危险路径守护五个分支。
 
 - 2026-12-17 分享页样式修复与居中改版：根因为全局 CSP `style-src 'self'` 拦截页面内联 `<style>`，导致 `/s/{token}` 实际以浏览器默认样式左对齐呈现；现将分享页样式移至 `frontend/public/share.css`（构建输出 `/static/share.css`，由 `shares.py` 以 `<link rel="stylesheet">` 引用，符合 `style-src 'self'`），页面不再含内联样式。布局改为全居中卡片：品牌行、64px 文件图标、文件名、元信息、下载按钮、倒计时、错误/密码提示全部水平居中，卡片在视口水平与垂直居中；密码表单标签左对齐。161 项测试通过，真实 HTTP 验证 CSP 头与 `share.css` 200、渲染几何断言卡片中心与视口中心重合（浅/深色、密码页、403/410 页）。
+
+- 2026-12-17 uninstall.sh 新增 `--all` 完全卸载：等效 `--purge-config` + `--purge-data` + 删除 `VENV_DIR`（确认逻辑统一，非交互需 `-y`，取消时不删任何数据/配置/虚拟环境）；修正逗号后空格格式，同步 systemd README 与顶层 deploy README。
+
+- 2026-12-17 systemd 部署改为自包含便携包：清空 `deploy/systemd/` 后重建为可直接拷贝到其他机器的目录——内置 `app/`（后端+已构建前端）、`python/`（便携 CPython 3.13 + 运行时依赖，裁剪 tcl/tk/test/pip/pycache）、`file-x.service` 模板、`file-x.env.example`、`install.sh`（复制到安装目录并渲染/启用服务，目标机无需 Python/uv/pnpm）、`uninstall.sh`（`--all` 删除配置+数据+程序目录）、`README.md`。实测打包运行时独立启动服务（healthz/index/share.css 200）、install 渲染与 fake systemctl 调用、uninstall 各分支。
+
+- 2026-12-17 systemd 部署改为单文件可执行 + 安装脚本：撤销上一版直接入库的 `deploy/systemd/app|python`；新增 `deploy/systemd/build.sh`（临时组装后端+已构建前端+便携 CPython 3.13 运行时与依赖，gzip 打包并拼接自解压 launcher，输出 `deploy/systemd/dist/file-x` 约 30MB，可 `./file-x` 直接运行，首次解压到旁边 `.file-x-<build-id>` 或 `$FILEX_EXTRACT_DIR`/缓存）；`install.sh` 改为安装该可执行文件并渲染 `ExecStart=<APP_DIR>/file-x` 的 unit；`uninstall.sh` 保留默认/`--purge-*`/`--all`；新增 `deploy/systemd/.gitignore` 忽略 dist 与解压目录。实测 build 产物直接运行 healthz/index/share.css 200，fake systemctl 下 install、已安装 file-x 运行、uninstall 默认与 `--all` 全通过。
+
+- 2026-12-17 顶栏设置图标旁新增深浅模式切换按钮（light 显示月亮/切深色，dark 显示太阳/切浅色，含 aria-label/title）；新增 `frontend/src/theme.js`（localStorage 记忆 `file-x-theme`，无记录时跟随系统 prefers-color-scheme，启动时立即应用），`style.css` 深色变量由 `@media (prefers-color-scheme: dark)` 改为 `:root[data-theme="dark"]` 并同步 `color-scheme`；`AppHeader`/`App` 接入状态。已重新构建前端与 `deploy/systemd/dist/file-x`，161 项测试通过。
