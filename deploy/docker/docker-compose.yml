@@ -1,0 +1,22 @@
+services:
+  file-x:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: file-x:latest
+    container_name: file-x
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      STORAGE_DIR: /data/files
+      HOST: 0.0.0.0
+      PORT: 8000
+    volumes:
+      - file-x-data:/data
+
+volumes:
+  file-x-data:

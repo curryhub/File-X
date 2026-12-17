@@ -1,16 +1,27 @@
 # 部署
 
+- `systemd/`：systemd 服务单元模板、环境配置示例与安装脚本，见 `systemd/README.md`。
+- `docker/`：Dockerfile、docker-compose 与 `.env.example`，见 `docker/README.md`。
+
 ## systemd --user
 
 ```bash
-mkdir -p ~/.config/systemd/user
-cp deploy/file-x.service ~/.config/systemd/user/file-x.service
-systemctl --user daemon-reload
-systemctl --user enable --now file-x.service
+./deploy/systemd/install.sh --user
+systemctl --user status file-x.service
 journalctl --user -u file-x.service -f
 ```
 
-日志由 journald 管理（`journalctl --user -u file-x.service`）；访问日志中的分享 token 已由应用过滤为 `/s/<redacted>`。
+系统级安装用 `sudo ./deploy/systemd/install.sh --system`。
+
+## Docker
+
+```bash
+cd deploy/docker
+cp .env.example .env
+docker compose up -d --build
+```
+
+日志由 journald / `docker compose logs` 管理；访问日志中的分享 token 已由应用过滤为 `/s/<redacted>`。
 
 ## 备份与恢复
 

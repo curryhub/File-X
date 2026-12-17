@@ -1,0 +1,13 @@
+.git
+.gitignore
+data
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.superpowers
+frontend/node_modules
+app/static/dist
+tests
+docs
+deploy/systemd

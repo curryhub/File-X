@@ -1,0 +1,18 @@
+[Unit]
+Description=File X file manager
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=__APP_DIR__
+Environment=DATA_DIR=__DATA_DIR__
+Environment=STORAGE_DIR=__STORAGE_DIR__
+Environment=HOST=127.0.0.1
+Environment=PORT=8000
+EnvironmentFile=-__ENV_FILE__
+ExecStart=__PYTHON__ -m app.main
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
