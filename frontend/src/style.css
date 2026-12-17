@@ -344,6 +344,17 @@ input[type="file"]::file-selector-button:hover {
   font-size: 0.9rem;
 }
 
+.impersonate-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .panel {
   margin-block-end: 1.25rem;
   padding: 1.25rem;
@@ -798,6 +809,79 @@ tbody tr:focus-within .action-cell .btn-icon,
 .share-list span {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.search-area {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.folder-actions .search-share-btn {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-color: var(--border);
+  border-radius: 8px;
+}
+
+.shared-dialog {
+  width: min(92vw, 560px);
+}
+
+.shared-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.shared-head .dialog-title {
+  margin: 0;
+}
+
+.shared-list {
+  margin-block-start: 0.75rem;
+}
+
+.shared-list li {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.shared-file {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.shared-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shared-meta {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shared-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.shared-empty {
+  margin: 1rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-align: center;
 }
 
 .cmd-dialog {

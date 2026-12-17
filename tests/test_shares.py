@@ -215,3 +215,37 @@ def test_share_page_escapes_filename(client):
     assert page.status_code == 200
     assert "a&b.txt" not in page.text
     assert "a&amp;b.txt" in page.text
+
+
+def test_list_active_shares(client):
+    assert client.get("/api/shares").status_code == 401
+    register(client)
+    f1 = upload(client, "one.txt")
+    f2 = upload(client, "two.txt")
+    s1 = create_share(client, f1["id"], max_downloads=1, password="pass1234").json()
+    s2 = create_share(client, f2["id"]).json()
+    r = client.get("/api/shares")
+    assert r.status_code == 200
+    items = r.json()
+    assert {i["id"] for i in items} == {s1["id"], s2["id"]}
+    item = next(i for i in items if i["id"] == s1["id"])
+    assert item["file_id"] == f1["id"]
+    assert item["original_name"] == "one.txt"
+    assert item["has_password"] == 1
+    assert item["max_downloads"] == 1
+    item2 = next(i for i in items if i["id"] == s2["id"])
+    assert item2["has_password"] == 0
+    assert client.delete(f"/api/shares/{s2['id']}").status_code == 204
+    assert [i["id"] for i in client.get("/api/shares").json()] == [s1["id"]]
+    assert client.post(f"/s/{s1['token']}/download", data={"password": "pass1234"}).status_code == 200
+    assert client.get("/api/shares").json() == []
+
+
+def test_list_shares_scoped_to_user(client):
+    register(client, "alice")
+    f = upload(client)
+    create_share(client, f["id"])
+    assert len(client.get("/api/shares").json()) == 1
+    client.post("/api/auth/logout")
+    register(client, "bob")
+    assert client.get("/api/shares").json() == []

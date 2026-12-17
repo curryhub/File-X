@@ -148,3 +148,60 @@ def test_migration_adds_is_admin_column(tmp_path):
             "/api/auth/register", json={"username": "newbie", "password": "Abcdefgh12"}
         ).status_code == 201
         assert client.get("/api/auth/me").json()["is_admin"] is False
+
+
+def test_admin_impersonate_user_and_stop(client):
+    register(client, "alice")
+    upload(client, "alice.txt", b"alice")
+    client.post("/api/auth/logout")
+    register(client, "bob")
+    upload(client, "bob.txt", b"bobdata")
+    client.post("/api/auth/logout")
+    assert client.post("/api/auth/login", json={"username": "alice", "password": "Abcdefgh12"}).status_code == 200
+    users = client.get("/api/admin/users").json()
+    by_name = {u["username"]: u for u in users}
+    bob = by_name["bob"]
+    alice = by_name["alice"]
+    assert client.post(f"/api/admin/users/{alice['id']}/impersonate").status_code == 400
+    assert client.post("/api/admin/users/missing/impersonate").status_code == 404
+    r = client.post(f"/api/admin/users/{bob['id']}/impersonate")
+    assert r.status_code == 200
+    assert r.json() == {"username": "bob", "impersonated": True, "impersonator": "alice"}
+    assert client.get("/api/auth/me").json() == {
+        "username": "bob",
+        "is_admin": False,
+        "impersonated": True,
+        "impersonator": "alice",
+    }
+    assert [f["original_name"] for f in client.get("/api/files").json()] == ["bob.txt"]
+    assert client.get("/api/admin/users").status_code == 403
+    assert client.post(f"/api/admin/users/{bob['id']}/impersonate").status_code == 403
+    assert client.post("/api/auth/refresh").status_code == 200
+    me = client.get("/api/auth/me").json()
+    assert me["username"] == "bob" and me["impersonated"] is True
+    r = client.post("/api/auth/stop-impersonating")
+    assert r.status_code == 200
+    assert r.json() == {"username": "alice"}
+    assert client.get("/api/auth/me").json() == {"username": "alice", "is_admin": True}
+    assert client.get("/api/admin/users").status_code == 200
+    assert client.post("/api/auth/stop-impersonating").status_code == 400
+    logs = client.get("/api/admin/audit-logs").json()
+    assert any(l["action"] == "admin_impersonate" and l["target"] == "bob" for l in logs)
+    assert any(l["action"] == "admin_stop_impersonate" and l["target"] == "bob" for l in logs)
+    assert client.patch(f"/api/admin/users/{bob['id']}", json={"disabled": True}).status_code == 200
+    assert client.post(f"/api/admin/users/{bob['id']}/impersonate").status_code == 400
+
+
+def test_non_admin_cannot_impersonate(client):
+    register(client, "alice")
+    client.post("/api/auth/logout")
+    register(client, "bob")
+    users = None
+    client.post("/api/auth/logout")
+    client.post("/api/auth/login", json={"username": "alice", "password": "Abcdefgh12"})
+    users = {u["username"]: u for u in client.get("/api/admin/users").json()}
+    client.post("/api/auth/logout")
+    client.post("/api/auth/login", json={"username": "bob", "password": "Abcdefgh12"})
+    assert client.post(f"/api/admin/users/{users['alice']['id']}/impersonate").status_code == 403
+    assert users["bob"]
+    assert client.post("/api/auth/stop-impersonating").status_code == 400

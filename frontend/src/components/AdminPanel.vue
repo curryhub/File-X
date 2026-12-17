@@ -121,6 +121,18 @@ async function resetPassword(user) {
   else createError.value = "重置失败";
 }
 
+async function impersonate(user) {
+  if (!confirm(`以 ${user.username} 身份登录?`)) return;
+  const { res } = await api(`/api/admin/users/${user.id}/impersonate`, { method: "POST" });
+  if (res.status === 200) {
+    location.assign("/");
+  } else if (res.status === 400) {
+    error.value = "无法伪装该用户";
+  } else {
+    error.value = "伪装登录失败";
+  }
+}
+
 async function deleteUser(user) {
   if (!confirm(`删除用户 ${user.username} 及其所有文件?`)) return;
   const { res } = await api(`/api/admin/users/${user.id}`, { method: "DELETE" });
@@ -326,6 +338,13 @@ function codeStatusClass(item) {
                 <td>{{ formatTime(user.created_at) }}</td>
                 <td class="admin-actions">
                   <template v-if="user.username !== currentUsername">
+                    <button
+                      v-if="!user.is_admin"
+                      type="button"
+                      class="btn btn-small"
+                      :disabled="user.disabled"
+                      @click="impersonate(user)"
+                    >伪装登录</button>
                     <button type="button" class="btn btn-small" @click="toggleDisabled(user)">
                       {{ user.disabled ? "启用" : "禁用" }}
                     </button>

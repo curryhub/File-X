@@ -27,16 +27,15 @@ if [ ! -d "$BASE_PREFIX/lib" ] || [ ! -d "$VENV_SITE" ]; then
   exit 1
 fi
 
-if [ ! -f "$ROOT_DIR/app/static/dist/index.html" ]; then
-  if command -v pnpm >/dev/null 2>&1; then
-    echo "Frontend not built, building..."
-    pnpm --dir "$ROOT_DIR/frontend" install --child-concurrency=4
-    pnpm --dir "$ROOT_DIR/frontend" build
-  else
-    echo "Frontend not built: $ROOT_DIR/app/static/dist/index.html (run pnpm --dir frontend build first)" >&2
-    exit 1
-  fi
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "pnpm is required to build the frontend" >&2
+  exit 1
 fi
+if [ ! -d "$ROOT_DIR/frontend/node_modules" ]; then
+  pnpm --dir "$ROOT_DIR/frontend" install --child-concurrency=4
+fi
+echo "Building frontend..."
+pnpm --dir "$ROOT_DIR/frontend" build
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

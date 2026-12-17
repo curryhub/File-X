@@ -8,6 +8,7 @@ import FolderBar from "./components/FolderBar.vue";
 import UploadForm from "./components/UploadForm.vue";
 import FileTable from "./components/FileTable.vue";
 import ShareDialog from "./components/ShareDialog.vue";
+import SharedFilesDialog from "./components/SharedFilesDialog.vue";
 import MoveDialog from "./components/MoveDialog.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import AdminPanel from "./components/AdminPanel.vue";
@@ -21,6 +22,7 @@ const breadcrumbs = ref([]);
 const folders = ref([]);
 const files = ref([]);
 const shareFile = ref(null);
+const sharedFilesOpen = ref(false);
 const moveTargets = ref({ files: [], folders: [] });
 const selectedIds = ref([]);
 const settingsOpen = ref(false);
@@ -40,6 +42,11 @@ const theme = ref(currentTheme());
 
 function toggleTheme() {
   theme.value = setTheme(theme.value === "dark" ? "light" : "dark");
+}
+
+async function stopImpersonating() {
+  const { res } = await api("/api/auth/stop-impersonating", { method: "POST" });
+  if (res.status === 200) location.assign("/");
 }
 
 async function loadFolder(id = currentFolderId.value) {
@@ -197,10 +204,12 @@ onMounted(refresh);
         :username="user.username"
         :is-admin="user.is_admin"
         :theme="theme"
+        :impersonator="user.impersonator || ''"
         @logout="logout"
         @open-settings="settingsOpen = true"
         @open-admin="adminOpen = true"
         @toggle-theme="toggleTheme"
+        @stop-impersonate="stopImpersonating"
       />
       <section class="folder-panel">
         <FolderBar
@@ -218,15 +227,31 @@ onMounted(refresh);
             />
           </template>
           <template #search>
-            <form class="search-bar" @submit.prevent="runSearch(1)">
-              <input
-                v-model="searchQuery"
-                type="search"
-                placeholder="搜索文件"
-                aria-label="搜索文件"
-                @input="handleSearchInput"
+            <div class="search-area">
+              <button
+                type="button"
+                class="btn btn-icon search-share-btn"
+                aria-label="我的分享"
+                title="我的分享"
+                @click="sharedFilesOpen = true"
               >
-            </form>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3"/>
+                  <circle cx="6" cy="12" r="3"/>
+                  <circle cx="18" cy="19" r="3"/>
+                  <path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/>
+                </svg>
+              </button>
+              <form class="search-bar" @submit.prevent="runSearch(1)">
+                <input
+                  v-model="searchQuery"
+                  type="search"
+                  placeholder="搜索文件"
+                  aria-label="搜索文件"
+                  @input="handleSearchInput"
+                >
+              </form>
+            </div>
           </template>
         </FolderBar>
       </section>
@@ -268,6 +293,11 @@ onMounted(refresh);
         :file="shareFile"
         @close="shareFile = null"
         @updated="reloadAfterShare"
+      />
+      <SharedFilesDialog
+        v-if="sharedFilesOpen"
+        @close="sharedFilesOpen = false"
+        @updated="refreshCurrent"
       />
       <MoveDialog
         v-if="moveTargets.files.length || moveTargets.folders.length"

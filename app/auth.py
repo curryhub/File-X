@@ -90,12 +90,13 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def create_refresh_token(conn, user_id: str, ttl_seconds: int) -> str:
+def create_refresh_token(conn, user_id: str, ttl_seconds: int, impersonator_id: str | None = None) -> str:
     token = secrets.token_urlsafe(48)
     now = utcnow()
     conn.execute(
-        "INSERT INTO refresh_tokens(token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)",
-        (_token_hash(token), user_id, now, now + ttl_seconds),
+        "INSERT INTO refresh_tokens(token_hash, user_id, created_at, expires_at, impersonator_id)"
+        " VALUES (?,?,?,?,?)",
+        (_token_hash(token), user_id, now, now + ttl_seconds, impersonator_id),
     )
     conn.commit()
     return token
@@ -107,13 +108,14 @@ def create_session(
     ttl_seconds: int,
     ip: str = "",
     user_agent: str = "",
+    impersonator_id: str | None = None,
 ) -> str:
     token = secrets.token_urlsafe(32)
     now = utcnow()
     conn.execute(
-        "INSERT INTO sessions(token_hash, user_id, created_at, expires_at, ip, user_agent)"
-        " VALUES (?,?,?,?,?,?)",
-        (_token_hash(token), user_id, now, now + ttl_seconds, ip, user_agent[:300]),
+        "INSERT INTO sessions(token_hash, user_id, created_at, expires_at, ip, user_agent, impersonator_id)"
+        " VALUES (?,?,?,?,?,?,?)",
+        (_token_hash(token), user_id, now, now + ttl_seconds, ip, user_agent[:300], impersonator_id),
     )
     conn.commit()
     return token
@@ -124,8 +126,11 @@ def get_current_user(request: Request, conn=Depends(get_db)):
     if not token:
         raise HTTPException(status_code=401, detail="not authenticated")
     row = conn.execute(
-        "SELECT u.id, u.username, u.wipe_on_failure, u.is_admin, u.disabled FROM sessions s"
+        "SELECT u.id, u.username, u.wipe_on_failure, u.is_admin, u.disabled,"
+        " s.impersonator_id, imp.username AS impersonator_username"
+        " FROM sessions s"
         " JOIN users u ON u.id = s.user_id"
+        " LEFT JOIN users imp ON imp.id = s.impersonator_id"
         " WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled = 0",
         (_token_hash(token), utcnow()),
     ).fetchone()
@@ -135,7 +140,7 @@ def get_current_user(request: Request, conn=Depends(get_db)):
 
 
 def require_admin(user=Depends(get_current_user)):
-    if not user["is_admin"]:
+    if not user["is_admin"] or user["impersonator_id"]:
         raise HTTPException(status_code=403, detail="admin required")
     return user
 
@@ -204,15 +209,18 @@ def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(REFRESH_COOKIE, path=REFRESH_COOKIE_PATH)
 
 
-def _issue_tokens(conn, request: Request, response: Response, user_id: str) -> None:
+def _issue_tokens(conn, request: Request, response: Response, user_id: str, impersonator_id: str | None = None) -> None:
     settings = request.app.state.settings
     ip = request.client.host if request and request.client else ""
     user_agent = request.headers.get("user-agent", "") if request else ""
     session_token = create_session(
-        conn, user_id, settings.session_expire_seconds, ip=ip, user_agent=user_agent
+        conn, user_id, settings.session_expire_seconds, ip=ip, user_agent=user_agent,
+        impersonator_id=impersonator_id,
     )
     _set_session_cookie(response, request, session_token)
-    refresh_token = create_refresh_token(conn, user_id, settings.refresh_token_expire_seconds)
+    refresh_token = create_refresh_token(
+        conn, user_id, settings.refresh_token_expire_seconds, impersonator_id=impersonator_id
+    )
     _set_refresh_cookie(response, request, refresh_token)
 
 
@@ -355,7 +363,7 @@ def refresh(request: Request, conn=Depends(get_db)):
     now = utcnow()
     token_hash = _token_hash(raw)
     row = conn.execute(
-        "SELECT u.id, u.username FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id"
+        "SELECT u.id, u.username, rt.impersonator_id FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id"
         " WHERE rt.token_hash = ? AND rt.revoked_at IS NULL AND rt.expires_at > ?",
         (token_hash, now),
     ).fetchone()
@@ -368,7 +376,7 @@ def refresh(request: Request, conn=Depends(get_db)):
     )
     conn.commit()
     response = JSONResponse({"username": row["username"]})
-    _issue_tokens(conn, request, response, row["id"])
+    _issue_tokens(conn, request, response, row["id"], impersonator_id=row["impersonator_id"])
     log_action(conn, request, row, "token_refresh")
     return response
 
@@ -394,7 +402,52 @@ def logout(request: Request, conn=Depends(get_db)):
 
 @router.get("/me")
 def me(user=Depends(get_current_user)):
-    return {"username": user["username"], "is_admin": bool(user["is_admin"])}
+    data = {"username": user["username"], "is_admin": bool(user["is_admin"])}
+    if user["impersonator_id"]:
+        data["impersonated"] = True
+        data["impersonator"] = user["impersonator_username"]
+    return data
+
+
+@router.post("/stop-impersonating")
+def stop_impersonating(request: Request, response: Response, conn=Depends(get_db)):
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        raise HTTPException(status_code=401, detail="not authenticated")
+    token_hash = _token_hash(token)
+    now = utcnow()
+    row = conn.execute(
+        "SELECT s.impersonator_id, u.username AS target_username FROM sessions s"
+        " JOIN users u ON u.id = s.user_id"
+        " WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled = 0",
+        (token_hash, now),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=401, detail="not authenticated")
+    if not row["impersonator_id"]:
+        raise HTTPException(status_code=400, detail="not impersonating")
+    imp = conn.execute(
+        "SELECT id, username, is_admin, disabled FROM users WHERE id = ?",
+        (row["impersonator_id"],),
+    ).fetchone()
+    if imp is None or imp["disabled"] or not imp["is_admin"]:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+        conn.commit()
+        raise HTTPException(status_code=401, detail="impersonator unavailable")
+    conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+    raw_refresh = request.cookies.get(REFRESH_COOKIE)
+    if raw_refresh:
+        conn.execute(
+            "UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?",
+            (now, _token_hash(raw_refresh)),
+        )
+    conn.commit()
+    _issue_tokens(conn, request, response, imp["id"])
+    log_action(
+        conn, request, {"id": imp["id"], "username": imp["username"]},
+        "admin_stop_impersonate", target=row["target_username"],
+    )
+    return {"username": imp["username"]}
 
 
 @router.post("/change-username")

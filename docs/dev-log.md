@@ -123,3 +123,9 @@
 - 2026-12-17 顶栏设置图标旁新增深浅模式切换按钮（light 显示月亮/切深色，dark 显示太阳/切浅色，含 aria-label/title）；新增 `frontend/src/theme.js`（localStorage 记忆 `file-x-theme`，无记录时跟随系统 prefers-color-scheme，启动时立即应用），`style.css` 深色变量由 `@media (prefers-color-scheme: dark)` 改为 `:root[data-theme="dark"]` 并同步 `color-scheme`；`AppHeader`/`App` 接入状态。已重新构建前端与 `deploy/systemd/dist/file-x`，161 项测试通过。
 
 - 2026-12-17 Docker 部署更新与实测：`.dockerignore` 补全嵌套 `__pycache__`/`*.pyc`/`.pytest_cache`/`node_modules`/`.env` 排除，`deploy/docker/.env.example` 同步 `MAX_LOGIN_FAILURES` 清理语义说明；用本机 Docker 完整 `docker build` 通过，容器端到端实测：非 root 用户 `filex`、健康检查转 healthy、`/` 200、`/static/share.css` 200（含外部样式链）、注册/上传/带密码分享（403→POST 密码后 200 下载内容正确），命名卷重启容器后数据保留。
+
+- 2026-12-17 搜索框前新增“我的分享”按钮与弹窗：后端新增 `GET /api/shares`（当前用户未撤销、未过期且未用尽的分享，联表带出文件 id/名称/大小/folder_id/下载次数/有效期/是否有密码，按创建时间倒序）；前端新增 `SharedFilesDialog.vue`（列表展示文件名、下载次数、有效期、密码标记、分享链接，支持复制链接/下载命令/取消分享并刷新列表），`App.vue` 在搜索框前加按钮并接入弹窗，`style.css` 补充样式；`tests/test_shares.py` 新增接口测试。前端已重建、`deploy/systemd/dist/file-x` 已重打包，全量测试 163 项通过。
+
+- 2026-12-17 后台管理新增“伪装登录”：`sessions`/`refresh_tokens` 增加 `impersonator_id` 字段（旧库自动补列），`get_current_user` 关联伪装管理员信息，`require_admin` 在伪装状态下拒绝，刷新令牌保留伪装身份；新增 `POST /api/admin/users/{id}/impersonate`（仅管理员、不能伪装自己/管理员/禁用用户，签发目标用户会话+刷新令牌并记录审计 `admin_impersonate`）与 `POST /api/auth/stop-impersonating`（恢复原管理员会话并记录 `admin_stop_impersonate`）；`/api/auth/me` 在伪装时附加 `impersonated`/`impersonator`；`AdminPanel.vue` 用户行加“伪装登录”按钮，`AppHeader.vue` 显示伪装标记与“退出伪装”按钮。新增 2 项测试，全量 165 项通过，前端与 `file-x` 包已重建。
+
+- 2026-12-17 `deploy/systemd/build.sh` 现在总是先执行 `pnpm --dir frontend build`（缺 node_modules 时先 install，无 pnpm 则报错退出），不再仅在 dist 缺失时构建；同步更新 `deploy/README.md`、`deploy/systemd/README.md`。

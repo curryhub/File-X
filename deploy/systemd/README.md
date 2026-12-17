@@ -2,7 +2,7 @@
 
 ## 打包
 
-在开发机（已有构建好的前端 `app/static/dist`）执行：
+在开发机执行（需要 pnpm，脚本会先执行 `pnpm --dir frontend build` 再打包）：
 
 ```bash
 ./deploy/systemd/build.sh

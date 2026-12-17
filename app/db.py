@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
     ip TEXT,
-    user_agent TEXT
+    user_agent TEXT,
+    impersonator_id TEXT
 );
 CREATE TABLE IF NOT EXISTS folders (
     id TEXT PRIMARY KEY,
@@ -57,7 +58,8 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
-    revoked_at INTEGER
+    revoked_at INTEGER,
+    impersonator_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
 CREATE TABLE IF NOT EXISTS activation_codes (
@@ -136,6 +138,11 @@ def init_db(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE sessions ADD COLUMN ip TEXT")
     if "user_agent" not in session_columns:
         conn.execute("ALTER TABLE sessions ADD COLUMN user_agent TEXT")
+    if "impersonator_id" not in session_columns:
+        conn.execute("ALTER TABLE sessions ADD COLUMN impersonator_id TEXT")
+    refresh_columns = {row["name"] for row in conn.execute("PRAGMA table_info(refresh_tokens)")}
+    if "impersonator_id" not in refresh_columns:
+        conn.execute("ALTER TABLE refresh_tokens ADD COLUMN impersonator_id TEXT")
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(files)")}
     if "folder_id" not in columns:
         conn.execute(

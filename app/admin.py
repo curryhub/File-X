@@ -8,8 +8,12 @@ from pydantic import BaseModel, Field, StrictBool, field_validator
 
 from app.audit import log_action
 from app.auth import (
+    REFRESH_COOKIE,
+    SESSION_COOKIE,
     Username,
     _check_password_strength,
+    _issue_tokens,
+    _token_hash,
     hash_password,
     require_admin,
 )
@@ -111,6 +115,8 @@ def update_user(
     if body.disabled:
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM refresh_tokens WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM sessions WHERE impersonator_id = ?", (user_id,))
+        conn.execute("DELETE FROM refresh_tokens WHERE impersonator_id = ?", (user_id,))
     conn.commit()
     log_action(
         conn,
@@ -151,6 +157,45 @@ def reset_password(
     return {"username": target["username"]}
 
 
+@router.post("/users/{user_id}/impersonate")
+def impersonate_user(
+    user_id: str,
+    request: Request,
+    response: Response,
+    admin=Depends(require_admin),
+    conn=Depends(get_db),
+):
+    target = conn.execute(
+        "SELECT id, username, is_admin, disabled FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if target is None:
+        raise HTTPException(status_code=404, detail="not found")
+    if target["id"] == admin["id"]:
+        raise HTTPException(status_code=400, detail="cannot impersonate yourself")
+    if target["is_admin"]:
+        raise HTTPException(status_code=400, detail="cannot impersonate admin")
+    if target["disabled"]:
+        raise HTTPException(status_code=400, detail="user disabled")
+    now = utcnow()
+    old_token = request.cookies.get(SESSION_COOKIE)
+    if old_token:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(old_token),))
+    old_refresh = request.cookies.get(REFRESH_COOKIE)
+    if old_refresh:
+        conn.execute(
+            "UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?",
+            (now, _token_hash(old_refresh)),
+        )
+    conn.commit()
+    _issue_tokens(conn, request, response, target["id"], impersonator_id=admin["id"])
+    log_action(conn, request, admin, "admin_impersonate", target=target["username"])
+    return {
+        "username": target["username"],
+        "impersonated": True,
+        "impersonator": admin["username"],
+    }
+
+
 @router.delete("/users/{user_id}", status_code=204)
 def delete_user(
     user_id: str,
@@ -172,6 +217,8 @@ def delete_user(
     conn.execute("DELETE FROM files WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM refresh_tokens WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM sessions WHERE impersonator_id = ?", (user_id,))
+    conn.execute("DELETE FROM refresh_tokens WHERE impersonator_id = ?", (user_id,))
     conn.execute("DELETE FROM login_failures WHERE username = ?", (target["username"],))
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
     conn.commit()

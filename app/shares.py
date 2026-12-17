@@ -166,6 +166,24 @@ def create_share(
     return _serialize(share)
 
 
+@router.get("/api/shares")
+def list_shares(user=Depends(get_current_user), conn=Depends(get_db)):
+    now = utcnow()
+    rows = conn.execute(
+        "SELECT s.id, s.token, s.created_at, s.expires_at, s.max_downloads, s.download_count,"
+        " CASE WHEN s.password_hash IS NOT NULL THEN 1 ELSE 0 END AS has_password,"
+        " f.id AS file_id, f.original_name, f.size, f.content_type, f.folder_id"
+        " FROM shares s JOIN files f ON f.id = s.file_id"
+        " WHERE f.user_id = ? AND s.revoked_at IS NULL"
+        " AND (s.expires_at IS NULL OR s.expires_at > ?)"
+        " AND (f.expires_at IS NULL OR f.expires_at > ?)"
+        " AND (s.max_downloads IS NULL OR s.download_count < s.max_downloads)"
+        " ORDER BY s.created_at DESC, s.id DESC",
+        (user["id"], now, now),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 @router.delete("/api/shares/{share_id}", status_code=204)
 def revoke_share(
     share_id: str,

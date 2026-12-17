@@ -3,8 +3,9 @@ defineProps({
   username: { type: String, required: true },
   isAdmin: { type: Boolean, default: false },
   theme: { type: String, default: "light" },
+  impersonator: { type: String, default: "" },
 });
-defineEmits(["logout", "open-settings", "open-admin", "toggle-theme"]);
+defineEmits(["logout", "open-settings", "open-admin", "toggle-theme", "stop-impersonate"]);
 </script>
 
 <template>
@@ -54,6 +55,14 @@ defineEmits(["logout", "open-settings", "open-admin", "toggle-theme"]);
           <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
         </svg>
       </button>
+      <span v-if="impersonator" class="impersonate-badge" :title="`管理员 ${impersonator}`">伪装: {{ impersonator }}</span>
+      <button
+        v-if="impersonator"
+        type="button"
+        class="btn btn-small"
+        title="退出伪装"
+        @click="$emit('stop-impersonate')"
+      >退出伪装</button>
       <span class="username">{{ username }}</span>
       <button
         type="button"

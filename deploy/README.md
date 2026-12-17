@@ -27,8 +27,7 @@ docker compose up -d --build
 ## 更新版本
 
 ```bash
-# systemd：开发机重新打包，拷贝到目标机执行 install.sh 后重启服务
-pnpm --dir frontend build
+# systemd：开发机重新打包（build.sh 内会执行 pnpm --dir frontend build），拷贝到目标机执行 install.sh 后重启服务
 ./deploy/systemd/build.sh
 ./deploy/systemd/install.sh --user && systemctl --user restart file-x.service
 
