@@ -2,7 +2,7 @@
 
 目录内容：
 
-- `Dockerfile`：多阶段构建，Node 22 构建 Vue 前端，Python 3.13 运行后端。
+- `Dockerfile`：多阶段构建，Node 22 构建 Vue 前端，Python 3.13 运行后端；以非 root 用户 `filex` 运行，内置 `/healthz` 健康检查。
 - `docker-compose.yml`：单服务编排，数据存放在命名卷 `file-x-data`。
 - `.env.example`：应用配置示例，复制为 `.env` 后按需修改。
 - `requirements.txt`：后端运行时依赖。
